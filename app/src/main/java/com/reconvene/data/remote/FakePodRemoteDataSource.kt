@@ -25,6 +25,8 @@ class FakePodRemoteDataSource(private val clock: Clock) : PodRemoteDataSource {
 
     override suspend fun fetchMyPods(uid: String): List<Pod> = fetchPods().filter { it.hasMember(uid) }
 
+    override suspend fun fetchGroupPods(groupId: String): List<Pod> = fetchPods().filter { it.groupId == groupId }
+
     override suspend fun createPod(pod: Pod) {
         store(pod)
     }

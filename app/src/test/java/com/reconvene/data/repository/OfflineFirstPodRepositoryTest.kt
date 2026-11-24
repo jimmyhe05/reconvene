@@ -60,6 +60,17 @@ class OfflineFirstPodRepositoryTest {
     }
 
     @Test
+    fun refreshGroupPodsSavesOnlyThatGroupsPods() = runTest {
+        val scheduled = testPod(id = "g-next", startsAt = noon).copy(groupId = "g1")
+        val otherGroup = testPod(id = "g2-next", startsAt = noon).copy(groupId = "g2")
+        val repository = repository(TestPodRemoteDataSource { listOf(scheduled, otherGroup, testPod(id = "open", startsAt = noon)) })
+
+        repository.refreshGroupPods("g1")
+
+        assertEquals(listOf("g-next"), repository.observePods().first().map { it.id })
+    }
+
+    @Test
     fun observedPodFollowsChangesAndIsNullWhenMissing() = runTest {
         val repository = repository(TestPodRemoteDataSource { emptyList() })
         val pod = testPod(id = "a1", startsAt = noon)

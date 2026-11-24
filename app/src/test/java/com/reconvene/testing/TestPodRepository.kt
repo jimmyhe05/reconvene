@@ -32,6 +32,8 @@ class TestPodRepository : PodRepository {
     // Profile's sync of the user's own pods doesn't wait on the test.
     override suspend fun refreshMine(uid: String) {}
 
+    override suspend fun refreshGroupPods(groupId: String) {}
+
     override suspend fun createPod(pod: Pod) {
         cachedPods.value += pod
     }
