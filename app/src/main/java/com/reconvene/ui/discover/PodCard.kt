@@ -134,7 +134,7 @@ private fun TimeColumn(pod: Pod, zone: ZoneId) {
     }
 }
 
-// "CS 330 · OPEN TO CHAT", led by an orange dot and "ONGOING" while it's running.
+// "CS 330 · OPEN TO CHAT · GROUP", led by an orange dot and "ONGOING" while it's running.
 @Composable
 private fun MetaLine(pod: Pod, now: Instant) {
     val ongoing = pod.timing(now) == PodTiming.ONGOING
@@ -142,6 +142,8 @@ private fun MetaLine(pod: Pod, now: Instant) {
         if (ongoing) add(stringResource(R.string.badge_ongoing))
         pod.course?.let { add(it) }
         add(stringResource(pod.mode.labelRes))
+        // A group scheduled it: still open to everyone, but its people already know each other.
+        if (pod.groupId != null) add(stringResource(R.string.pod_meta_group))
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (ongoing) {
