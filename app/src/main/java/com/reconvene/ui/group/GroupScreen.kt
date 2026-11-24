@@ -82,6 +82,7 @@ private const val COUNTER_FROM = MESSAGE_MAX - 50
 fun GroupScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPod: (podId: String) -> Unit = {},
     viewModel: GroupViewModel = viewModel(factory = GroupViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,6 +101,7 @@ fun GroupScreen(
         notice = notice,
         onNoticeShown = viewModel::noticeShown,
         modifier = modifier,
+        onOpenPod = onOpenPod,
     )
 }
 
@@ -119,6 +121,7 @@ fun GroupContent(
     onPropose: (CreatePodForm) -> Unit = {},
     notice: GroupNotice? = null,
     onNoticeShown: () -> Unit = {},
+    onOpenPod: (podId: String) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val noticeText = notice?.let { stringResource(it.textRes) }
@@ -174,7 +177,7 @@ fun GroupContent(
                         GroupTabRow(tab = tab, needsYourVote = uiState.needsYourVote, onSelect = { tab = it })
                         when (tab) {
                             GroupTab.CHAT -> Chat(uiState, draft, { draft = it }, onRetrySync, onSend, onRetryMessage, onReport, onBlock)
-                            GroupTab.PLAN -> GroupPlan(uiState, onVote, onSchedule, onPropose)
+                            GroupTab.PLAN -> GroupPlan(uiState, onVote, onSchedule, onPropose, onOpenPod = onOpenPod)
                         }
                     }
                 }

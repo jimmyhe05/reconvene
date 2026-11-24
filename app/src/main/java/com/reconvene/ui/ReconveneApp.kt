@@ -123,7 +123,10 @@ fun ReconveneApp(podToOpen: String? = null, onPodOpened: () -> Unit = {}) {
                 PodDetailScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable<GroupRoute> {
-                GroupScreen(onBack = dropUnlessResumed { navController.popBackStack() })
+                GroupScreen(
+                    onBack = dropUnlessResumed { navController.popBackStack() },
+                    onOpenPod = { podId -> navController.navigate(PodDetailRoute(podId)) { launchSingleTop = true } },
+                )
             }
             composable<BlockedPeopleRoute> {
                 BlockedPeopleScreen(onBack = dropUnlessResumed { navController.popBackStack() })

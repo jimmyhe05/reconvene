@@ -20,6 +20,7 @@ import com.reconvene.data.model.GroupProblem
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.ReportReason
 import com.reconvene.data.repository.GroupRepository
+import com.reconvene.data.repository.PodRepository
 import com.reconvene.ui.create.CreatePodForm
 import com.reconvene.ui.navigation.GroupRoute
 import kotlinx.coroutines.CancellationException
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -43,6 +45,7 @@ import java.util.UUID
 class GroupViewModel(
     private val groupId: String,
     private val groupRepository: GroupRepository,
+    private val podRepository: PodRepository,
     authRepository: AuthRepository,
     private val clock: Clock,
     private val newId: () -> String = { UUID.randomUUID().toString() },
@@ -66,7 +69,7 @@ class GroupViewModel(
             if (user == null) {
                 flowOf(GroupUiState.Gone)
             } else {
-                combine(
+                val chat = combine(
                     groupRepository.observeGroup(groupId),
                     groupRepository.observeMessages(groupId),
                     groupRepository.observeBlocked(user.uid),
@@ -74,6 +77,16 @@ class GroupViewModel(
                     busy,
                 ) { group, messages, blocked, syncFailed, isBusy ->
                     toUiState(group, messages, blocked, user, syncFailed, isBusy)
+                }
+                // The sessions this group scheduled that haven't ended, soonest first.
+                val sessions = podRepository.observePods()
+                    .catch { emit(emptyList()) }
+                    .map { pods ->
+                        val now = clock.instant()
+                        pods.filter { it.groupId == groupId && !it.canceled && it.endsAt > now }.sortedBy { it.startsAt }
+                    }
+                combine(chat, sessions) { state, upcoming ->
+                    if (state is GroupUiState.Content) state.copy(sessions = upcoming) else state
                 }
             }
         }
@@ -136,6 +149,16 @@ class GroupViewModel(
     private suspend fun sync(uid: String) = coroutineScope {
         chatSyncFailed.value = false
         launch { reportingFailure { groupRepository.syncGroups(uid) } }
+        // Brings in sessions scheduled on someone else's phone. Offline it shows the ones stored.
+        launch {
+            try {
+                podRepository.refreshGroupPods(groupId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The chat's own banner covers being offline.
+            }
+        }
         reportingFailure { groupRepository.syncMessages(groupId) }
     }
 
@@ -211,6 +234,7 @@ class GroupViewModel(
                 GroupViewModel(
                     groupId = createSavedStateHandle().toRoute<GroupRoute>().groupId,
                     groupRepository = container.groupRepository,
+                    podRepository = container.podRepository,
                     authRepository = container.authRepository,
                     clock = container.clock,
                 )

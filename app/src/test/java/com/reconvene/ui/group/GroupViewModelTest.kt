@@ -7,7 +7,9 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.ReportReason
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.remote.GroupRemoteDataSource
+import com.reconvene.data.remote.FakePodRemoteDataSource
 import com.reconvene.data.repository.OfflineFirstGroupRepository
+import com.reconvene.data.repository.OfflineFirstPodRepository
 import com.reconvene.testing.FakeGroupDao
 import com.reconvene.testing.FakeMessageDao
 import com.reconvene.testing.GroupTestPodDao
@@ -52,11 +54,14 @@ class GroupViewModelTest {
     private val repository =
         OfflineFirstGroupRepository(FakeGroupDao(messageDao), messageDao, podDao, remote, clock) { "new-${nextId++}" }
 
+    // Shares the pod DAO, so a pod the group schedules shows up as one of its sessions.
+    private val pods = OfflineFirstPodRepository(podDao, FakePodRemoteDataSource(clock), clock)
+
     // The sample groups are built around LOCAL_USER: a member of g1, invited to g2, host of g3.
     // The Groups tab keeps them in Room while the app runs; here the test does.
     private fun TestScope.viewModel(groupId: String): GroupViewModel {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.syncGroups(LOCAL_USER.uid) }
-        val viewModel = GroupViewModel(groupId, repository, TestAuthRepository(LOCAL_USER), clock) { "proposal" }
+        val viewModel = GroupViewModel(groupId, repository, pods, TestAuthRepository(LOCAL_USER), clock) { "proposal" }
         // uiState only updates while something collects it, as the screen does.
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
@@ -77,7 +82,7 @@ class GroupViewModelTest {
     // As after Android restores the app straight onto this screen: nothing else is syncing groups.
     @Test
     fun theGroupScreenLoadsTheGroupAndItsVotesOnItsOwn() = runTest {
-        val viewModel = GroupViewModel("g1", repository, TestAuthRepository(LOCAL_USER), clock) { "proposal" }
+        val viewModel = GroupViewModel("g1", repository, pods, TestAuthRepository(LOCAL_USER), clock) { "proposal" }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         assertEquals("Algorithms study group", viewModel.content().group.name)
 
@@ -196,6 +201,8 @@ class GroupViewModelTest {
         assertNull(viewModel.content().proposal)
         val pod = requireNotNull(podDao.getById("proposal"))
         assertEquals("Deep work crew", pod.title)
+        // It stays on the group's Plan as an upcoming session.
+        assertEquals(listOf("proposal"), viewModel.content().sessions.map { it.id })
     }
 
     @Test
