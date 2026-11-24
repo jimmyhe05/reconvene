@@ -1,5 +1,6 @@
 package com.reconvene.ui.pod
 
+import com.reconvene.data.auth.LOCAL_USER
 import com.reconvene.data.local.toEntity
 import com.reconvene.data.model.Group
 import com.reconvene.data.model.Pod
@@ -84,6 +85,20 @@ class PodDetailViewModelTest {
         watch(viewModel)
 
         assertEquals(6, (viewModel.uiState.value as PodDetailUiState.Content).walkMinutes)
+    }
+
+    @Test
+    fun aPodAGroupScheduledNamesTheGroupOnlyToItsMembers() = runTest {
+        repository.cache(listOf(pod.copy(groupId = "g1")))
+        // The sample groups are built around LOCAL_USER, who is in g1; Terrier isn't.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { groupRepository.syncGroups(LOCAL_USER.uid) }
+        val member = PodDetailViewModel("a1", repository, groupRepository, TestAuthRepository(LOCAL_USER), clock)
+        watch(member)
+        val outsider = viewModel()
+        watch(outsider)
+
+        assertEquals(FromGroup("g1", "Algorithms study group"), (member.uiState.value as PodDetailUiState.Content).fromGroup)
+        assertEquals(FromGroup("g1", null), (outsider.uiState.value as PodDetailUiState.Content).fromGroup)
     }
 
     private suspend fun store(pod: Pod) {

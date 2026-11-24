@@ -205,6 +205,10 @@
     <string name="pod_detail_canceled_title">You canceled this pod</string>
     <string name="pod_detail_canceled_body">It\'s gone from Discover for everyone, including people who joined.</string>
     <string name="pod_detail_back">Back to Discover</string>
+    <string name="pod_detail_group">Group</string>
+    <string name="pod_detail_from_group">Scheduled by %1$s</string>
+    <string name="pod_detail_from_a_group">Scheduled by a study group</string>
+    <string name="pod_detail_open_group">Open group</string>
 
     <string name="mode_quiet">Quiet</string>
     <string name="mode_talk">Open to chat</string>
