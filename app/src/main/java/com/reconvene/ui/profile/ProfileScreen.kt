@@ -285,7 +285,12 @@ private fun Identity(user: SignedInUser) {
 private fun Record(record: SemesterRecord) {
     val colors = ReconveneTheme.colors
     val hours = record.studied.hoursText()
-    val summary = stringResource(R.string.profile_record_summary, record.pods, hours, record.groups)
+    val summary = stringResource(
+        R.string.profile_record_summary,
+        pluralStringResource(R.plurals.profile_record_pods, record.pods, record.pods),
+        pluralStringResource(R.plurals.profile_record_hours, if (hours == "1") 1 else 2, hours),
+        pluralStringResource(R.plurals.profile_record_groups, record.groups, record.groups),
+    )
     Column(Modifier.padding(top = 20.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(

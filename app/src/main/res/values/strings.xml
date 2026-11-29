@@ -288,7 +288,6 @@
     <string name="profile_bu_verified">BU email verified</string>
     <string name="profile_error_not_bu">That isn\'t a BU account. Sign in with your full @bu.edu email.</string>
     <string name="profile_error_no_bu_account">No BU account on this device yet. Add it with your full BU email (name@bu.edu), then try again.</string>
-    <string name="profile_blocked_heading">Blocked</string>
     <string name="profile_next_up">Next up</string>
     <string name="reminder_channel">Pod reminders</string>
     <string name="reminder_channel_description">A heads-up before a pod you\'re going to starts.</string>
@@ -308,7 +307,19 @@
     <string name="profile_stat_pods">Pods</string>
     <string name="profile_stat_hours">Hours</string>
     <string name="profile_stat_groups">Groups</string>
-    <string name="profile_record_summary">This semester: %1$d pods, %2$s hours, %3$d groups</string>
+    <string name="profile_record_summary">This semester: %1$s, %2$s, %3$s</string>
+    <plurals name="profile_record_pods">
+        <item quantity="one">%d pod</item>
+        <item quantity="other">%d pods</item>
+    </plurals>
+    <plurals name="profile_record_hours">
+        <item quantity="one">%s hour</item>
+        <item quantity="other">%s hours</item>
+    </plurals>
+    <plurals name="profile_record_groups">
+        <item quantity="one">%d group</item>
+        <item quantity="other">%d groups</item>
+    </plurals>
     <plurals name="profile_hosted">
         <item quantity="one">%d of them you hosted</item>
         <item quantity="other">%d of them you hosted</item>
