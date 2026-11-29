@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +36,7 @@ import com.reconvene.data.model.SCHEDULE_YES_MIN
 import com.reconvene.data.model.SessionProposal
 import com.reconvene.ui.components.Tag
 import com.reconvene.ui.create.CreatePodForm
+import com.reconvene.ui.discover.PodCard
 import com.reconvene.ui.discover.dayLabel
 import com.reconvene.ui.discover.labelRes
 import com.reconvene.ui.theme.ReconveneTheme
@@ -55,6 +57,7 @@ fun GroupPlan(
     onSchedule: () -> Unit,
     onPropose: (CreatePodForm) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPod: (podId: String) -> Unit = {},
 ) {
     var proposing by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -64,6 +67,21 @@ fun GroupPlan(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // What the group already scheduled stays here until it ends, so a scheduled session doesn't
+        // vanish from the group into Discover.
+        if (uiState.sessions.isNotEmpty()) {
+            Column {
+                Text(
+                    text = stringResource(R.string.group_plan_upcoming).uppercase(LocalConfiguration.current.locales[0]),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ReconveneTheme.colors.inkMuted,
+                    modifier = Modifier.semantics { heading() },
+                )
+                uiState.sessions.forEach { pod ->
+                    PodCard(pod = pod, now = uiState.now, onOpen = { onOpenPod(pod.id) })
+                }
+            }
+        }
         val proposal = uiState.proposal
         if (proposal == null) {
             NoProposal()
@@ -170,6 +188,12 @@ private fun ProposalCard(
                         color = ReconveneTheme.colors.inkMuted,
                     )
                 }
+                // Until it's scheduled this is only a suggestion, not a pod anyone can find.
+                Text(
+                    text = stringResource(R.string.group_plan_not_a_pod_yet),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ReconveneTheme.colors.inkMuted,
+                )
             }
             Detail(stringResource(R.string.pod_detail_when), whenText(proposal, uiState))
             Detail(

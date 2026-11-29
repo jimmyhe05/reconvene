@@ -72,6 +72,7 @@ import java.time.ZoneId
 fun PodDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenGroup: (groupId: String) -> Unit = {},
     viewModel: PodDetailViewModel = viewModel(factory = PodDetailViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,6 +96,7 @@ fun PodDetailScreen(
         message = message,
         onMessageShown = viewModel::messageShown,
         modifier = modifier,
+        onOpenGroup = onOpenGroup,
     )
 }
 
@@ -112,6 +114,7 @@ fun PodDetailContent(
     onOpenMaps: (Pod) -> Unit = {},
     message: PodMessage? = null,
     onMessageShown: () -> Unit = {},
+    onOpenGroup: (groupId: String) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val messageText = message?.let { stringResource(it.textRes) }
@@ -161,7 +164,7 @@ fun PodDetailContent(
                         },
                     )
                 }
-                is PodDetailUiState.Content -> PodDetails(uiState, onJoin, onLeave, onCancel, onKeep) { onOpenMaps(uiState.pod) }
+                is PodDetailUiState.Content -> PodDetails(uiState, onJoin, onLeave, onCancel, onKeep, onOpenGroup) { onOpenMaps(uiState.pod) }
             }
             SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         }
@@ -197,6 +200,7 @@ private fun PodDetails(
     onLeave: () -> Unit,
     onCancel: () -> Unit,
     onKeep: (name: String) -> Unit,
+    onOpenGroup: (groupId: String) -> Unit,
     onOpenMaps: () -> Unit,
 ) {
     val pod = uiState.pod
@@ -245,6 +249,7 @@ private fun PodDetails(
                     value = stringResource(pod.mode.labelRes),
                     hint = stringResource(pod.mode.hintRes),
                 )
+                uiState.fromGroup?.let { FromGroupDetail(it, onOpenGroup) }
             }
             WhoIsGoing(pod, uiState.viewerUid)
             if (uiState.keep != KeepOption.HIDDEN) {
@@ -255,6 +260,23 @@ private fun PodDetails(
             HorizontalDivider()
             Box(Modifier.padding(16.dp)) {
                 PodActions(pod, uiState.now, uiState.viewerUid, uiState.isBusy, onJoin, onLeave, onCancel)
+            }
+        }
+    }
+}
+
+// Which group scheduled this pod. Its members can open the group; others only learn a group set it up.
+@Composable
+private fun FromGroupDetail(group: FromGroup, onOpenGroup: (groupId: String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Detail(
+            label = stringResource(R.string.pod_detail_group),
+            value = group.name?.let { stringResource(R.string.pod_detail_from_group, it) }
+                ?: stringResource(R.string.pod_detail_from_a_group),
+        )
+        if (group.name != null) {
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onOpenGroup(group.id) }) {
+                Text(stringResource(R.string.pod_detail_open_group))
             }
         }
     }

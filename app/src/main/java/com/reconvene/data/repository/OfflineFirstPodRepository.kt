@@ -33,6 +33,10 @@ class OfflineFirstPodRepository(
         podDao.upsertAll(remote.fetchMyPods(uid).map { it.toEntity() })
     }
 
+    override suspend fun refreshGroupPods(groupId: String) {
+        podDao.upsertAll(remote.fetchGroupPods(groupId).map { it.toEntity() })
+    }
+
     override suspend fun createPod(pod: Pod) {
         podDao.upsertAll(listOf(pod.toEntity()))
         remote.createPod(pod)

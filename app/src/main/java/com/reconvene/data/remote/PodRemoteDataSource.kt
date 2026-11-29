@@ -10,6 +10,9 @@ interface PodRemoteDataSource {
     // Every pod the user is in, ended ones too, for their record on Profile.
     suspend fun fetchMyPods(uid: String): List<Pod> = fetchPods().filter { it.hasMember(uid) }
 
+    // The pods a group scheduled, ended ones too, for the group's own page.
+    suspend fun fetchGroupPods(groupId: String): List<Pod> = fetchPods().filter { it.groupId == groupId }
+
     suspend fun createPod(pod: Pod)
 
     suspend fun joinPod(pod: Pod, member: PodMember): Pod

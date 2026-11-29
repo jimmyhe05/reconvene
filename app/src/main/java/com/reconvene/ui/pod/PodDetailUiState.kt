@@ -21,8 +21,12 @@ sealed interface PodDetailUiState {
         val isBusy: Boolean = false,
         val keep: KeepOption = KeepOption.HIDDEN,
         val walkMinutes: Int? = null,
+        // Set when a group scheduled this pod. name is null when the viewer isn't in that group.
+        val fromGroup: FromGroup? = null,
     ) : PodDetailUiState
 }
+
+data class FromGroup(val id: String, val name: String?)
 
 // Whether the host can keep this pod as a group, and whether that's being sent.
 enum class KeepOption { HIDDEN, AVAILABLE, KEEPING }

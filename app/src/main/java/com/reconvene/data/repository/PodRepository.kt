@@ -18,6 +18,9 @@ interface PodRepository {
     // Saves every pod the user is in, ended ones too, so Profile can count them on a new phone.
     suspend fun refreshMine(uid: String) = refresh()
 
+    // Saves the pods a group scheduled, so its page lists them before anyone opens Discover.
+    suspend fun refreshGroupPods(groupId: String) = refresh()
+
     suspend fun createPod(pod: Pod)
 
     // These throw PodActionException when the pod can't be joined or left, and other exceptions

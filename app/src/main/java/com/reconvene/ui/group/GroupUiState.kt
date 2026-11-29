@@ -5,6 +5,7 @@ import com.reconvene.R
 import com.reconvene.data.model.Group
 import com.reconvene.data.model.GroupMessage
 import com.reconvene.data.model.GroupProblem
+import com.reconvene.data.model.Pod
 import com.reconvene.data.model.SCHEDULE_YES_MIN
 import com.reconvene.data.model.SessionProposal
 import java.time.Instant
@@ -26,6 +27,8 @@ sealed interface GroupUiState {
         val now: Instant,
         val chatSyncFailed: Boolean = false,
         val isBusy: Boolean = false,
+        // Pods this group scheduled that haven't ended, soonest first.
+        val sessions: List<Pod> = emptyList(),
     ) : GroupUiState {
         val isHost: Boolean
             get() = group.hostUid == viewerUid

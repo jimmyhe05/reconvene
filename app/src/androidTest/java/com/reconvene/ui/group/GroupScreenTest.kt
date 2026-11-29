@@ -20,7 +20,9 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
 import com.reconvene.data.model.SessionProposal
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
+import com.reconvene.data.remote.FakePodRemoteDataSource
 import com.reconvene.data.repository.OfflineFirstGroupRepository
+import com.reconvene.data.repository.OfflineFirstPodRepository
 import com.reconvene.ui.theme.ReconveneTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +58,7 @@ class GroupScreenTest {
         remote = FakeGroupRemoteDataSource(clock, delayMillis = 0),
         clock = clock,
     )
+    private val pods = OfflineFirstPodRepository(database.podDao(), FakePodRemoteDataSource(clock), clock)
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // In the app the Groups tab keeps groups in Room. Without Firebase settings the user is
@@ -73,7 +76,7 @@ class GroupScreenTest {
     }
 
     private fun open(groupId: String) {
-        val viewModel = GroupViewModel(groupId, repository, UnavailableAuthRepository, clock)
+        val viewModel = GroupViewModel(groupId, repository, pods, UnavailableAuthRepository, clock)
         composeRule.setContent {
             ReconveneTheme {
                 GroupScreen(onBack = {}, viewModel = viewModel)
@@ -151,5 +154,7 @@ class GroupScreenTest {
 
         waitForText(string(R.string.group_scheduled))
         waitForText(string(R.string.group_plan_none_title))
+        // The scheduled session stays on the group's Plan.
+        composeRule.onNodeWithText(string(R.string.group_plan_upcoming).uppercase()).assertExists()
     }
 }

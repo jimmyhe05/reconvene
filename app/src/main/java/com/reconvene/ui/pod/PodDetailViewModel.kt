@@ -13,6 +13,7 @@ import com.reconvene.data.auth.AuthRepository
 import com.reconvene.data.auth.SignedInUser
 import com.reconvene.data.auth.actingUser
 import com.reconvene.data.model.GroupActionException
+import com.reconvene.data.model.Group
 import com.reconvene.data.model.Pod
 import com.reconvene.data.repository.GroupRepository
 import com.reconvene.data.repository.PodRepository
@@ -50,10 +51,11 @@ class PodDetailViewModel(
     private val keeping = MutableStateFlow(false)
 
     // The kept group is saved in Room before keepGroup returns, so once it's there the option hides.
+    // The user's groups also name the group that scheduled this pod, when they're in it.
     private val keepStatus: Flow<KeepStatus> = combine(
-        groupRepository.observeGroups().map { groups -> groups.any { it.fromPodId == podId } },
+        groupRepository.observeGroups(),
         keeping,
-    ) { alreadyKept, isKeeping -> KeepStatus(alreadyKept, isKeeping) }
+    ) { groups, isKeeping -> KeepStatus(groups.any { it.fromPodId == podId }, isKeeping, groups) }
 
     val uiState: StateFlow<PodDetailUiState> =
         combine(podRepository.observePod(podId), viewer, refresh, actions.busyPodIds, keepStatus) {
@@ -137,7 +139,17 @@ class PodDetailViewModel(
             RefreshStatus.DONE -> PodDetailUiState.Gone()
         }
         pod.canceled -> PodDetailUiState.Gone(canceledByYou = user != null && pod.hostUid == user.uid)
-        else -> PodDetailUiState.Content(pod, clock.instant(), user?.uid, isBusy, keepOption(pod, user, keep), walkMinutes)
+        else -> PodDetailUiState.Content(
+            pod = pod,
+            now = clock.instant(),
+            viewerUid = user?.uid,
+            isBusy = isBusy,
+            keep = keepOption(pod, user, keep),
+            walkMinutes = walkMinutes,
+            fromGroup = pod.groupId?.let { id ->
+                FromGroup(id, keep.groups.firstOrNull { it.id == id && user != null && it.isMember(user.uid) }?.name)
+            },
+        )
     }
 
     // Only the host, while the pod is running, with someone to invite, and once per pod.
@@ -158,7 +170,7 @@ class PodDetailViewModel(
 
     private enum class RefreshStatus { RUNNING, DONE, FAILED }
 
-    private data class KeepStatus(val alreadyKept: Boolean, val isKeeping: Boolean)
+    private data class KeepStatus(val alreadyKept: Boolean, val isKeeping: Boolean, val groups: List<Group>)
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

@@ -47,6 +47,18 @@ class FirestorePodRemoteDataSource(
         }
     }
 
+    // A group's pods by the groupId each scheduled pod carries; Firestore indexes it by itself.
+    override suspend fun fetchGroupPods(groupId: String): List<Pod> {
+        val snapshot = pods
+            .whereEqualTo(PodFields.GROUP_ID, groupId)
+            .get(Source.SERVER)
+            .await()
+        return snapshot.documents.mapNotNull { document ->
+            document.data?.let { podFromFirestore(document.id, it) }
+                ?: null.also { Log.w(TAG, "Skipped malformed pod ${document.id}") }
+        }
+    }
+
     // Not awaited: Firestore saves the write on the device and sends it when the network is back.
     override suspend fun createPod(pod: Pod) {
         pods.document(pod.id)
