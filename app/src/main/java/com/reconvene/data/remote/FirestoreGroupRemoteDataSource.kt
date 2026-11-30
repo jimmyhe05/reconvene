@@ -52,7 +52,7 @@ class FirestoreGroupRemoteDataSource(
                 return@addSnapshotListener
             }
             val found = snapshot?.documents.orEmpty().mapNotNull { document ->
-                document.data?.let { groupFromFirestore(document.id, it) }
+                document.data?.let { data -> groupFromFirestore(document.id, data) }
                     ?: null.also { Log.w(TAG, "Skipped malformed group ${document.id}") }
             }
             trySend(found)
@@ -65,38 +65,38 @@ class FirestoreGroupRemoteDataSource(
     override suspend fun createGroup(group: Group): Group = transaction {
         val podDocument = pods.document(group.fromPodId)
         val groupDocument = groups.document(group.fromPodId)
-        val pod = get(podDocument).data?.let { podFromFirestore(podDocument.id, it) }
+        val pod = get(podDocument).data?.let { data -> podFromFirestore(podDocument.id, data) }
             ?: throw GroupActionException(GroupProblem.NOT_FOUND)
         if (get(groupDocument).exists()) throw GroupActionException(GroupProblem.ALREADY_KEPT)
-        pod.keepProblem(group.hostUid, group.name, clock.instant())?.let { throw GroupActionException(it) }
+        pod.keepProblem(group.hostUid, group.name, clock.instant())?.let { problem -> throw GroupActionException(problem) }
         val saved = pod.toNewGroup(group.name)
         set(groupDocument, saved.toNewFirestoreGroup())
         saved
     }
 
     override suspend fun answerInvite(group: Group, uid: String, accept: Boolean): Group =
-        change(group.id, { it.respondProblem(uid, clock.instant()) }) { it.withInviteAnswered(uid, accept) }
+        change(group.id, { latest -> latest.respondProblem(uid, clock.instant()) }) { latest -> latest.withInviteAnswered(uid, accept) }
 
     override suspend fun leaveGroup(group: Group, uid: String): Group =
-        change(group.id, { it.leaveProblem(uid, clock.instant()) }) { it.withoutMember(uid) }
+        change(group.id, { latest -> latest.leaveProblem(uid, clock.instant()) }) { latest -> latest.withoutMember(uid) }
 
     override suspend fun offerHandover(group: Group, uid: String, to: PodMember): Group =
-        change(group.id, { it.handoverProblem(uid, to.uid, clock.instant()) }) { latest ->
+        change(group.id, { latest -> latest.handoverProblem(uid, to.uid, clock.instant()) }) { latest ->
             // The name as the group has it, which is what the rules compare against.
-            latest.withHandoverOffered(latest.members.first { it.uid == to.uid })
+            latest.withHandoverOffered(latest.members.first { person -> person.uid == to.uid })
         }
 
     override suspend fun withdrawHandover(group: Group, uid: String): Group =
-        change(group.id, { it.withdrawHandoverProblem(uid, clock.instant()) }) { it.withoutHandover() }
+        change(group.id, { latest -> latest.withdrawHandoverProblem(uid, clock.instant()) }) { latest -> latest.withoutHandover() }
 
     override suspend fun acceptHandover(group: Group, uid: String): Group =
-        change(group.id, { it.acceptHandoverProblem(uid, clock.instant()) }) { it.withHandoverAccepted() }
+        change(group.id, { latest -> latest.acceptHandoverProblem(uid, clock.instant()) }) { latest -> latest.withHandoverAccepted() }
 
     // Soft: the document stays, marked disbanded with the server's time. Disbanding twice does nothing.
     override suspend fun disbandGroup(group: Group, uid: String): Group = transaction {
         val document = groups.document(group.id)
         val latest = readGroup(this, group.id)
-        latest.disbandProblem(uid, clock.instant())?.let { throw GroupActionException(it, latest) }
+        latest.disbandProblem(uid, clock.instant())?.let { problem -> throw GroupActionException(problem, latest) }
         if (latest.disbanded) return@transaction latest
         update(document, mapOf(GroupFields.DISBANDED to true, GroupFields.DISBANDED_AT to FieldValue.serverTimestamp()))
         latest.copy(disbanded = true)
@@ -117,7 +117,7 @@ class FirestoreGroupRemoteDataSource(
                 val found = snapshot?.documents.orEmpty().mapNotNull { document ->
                     // Until the server stamps a new message, its time is the phone's estimate.
                     document.getData(ServerTimestampBehavior.ESTIMATE)
-                        ?.let { messageFromFirestore(document.id, groupId, it, document.metadata.hasPendingWrites()) }
+                        ?.let { data -> messageFromFirestore(document.id, groupId, data, document.metadata.hasPendingWrites()) }
                         ?: null.also { Log.w(TAG, "Skipped malformed message ${document.id} in $groupId") }
                 }
                 trySend(found)
@@ -141,21 +141,21 @@ class FirestoreGroupRemoteDataSource(
     // Replaces any earlier proposal and its votes. The proposer counts as coming, under their name in
     // the group, which is what the rules compare against.
     override suspend fun propose(group: Group, proposal: SessionProposal): Group =
-        change(group.id, { it.proposeProblem(proposal.byUid, proposal, clock.instant()) }) { latest ->
-            val proposer = latest.members.first { it.uid == proposal.byUid }
+        change(group.id, { latest -> latest.proposeProblem(proposal.byUid, proposal, clock.instant()) }) { latest ->
+            val proposer = latest.members.first { person -> person.uid == proposal.byUid }
             latest.withProposal(proposal.copy(yes = emptyList(), no = emptyList()).withVote(proposer, canCome = true))
         }
 
     override suspend fun vote(group: Group, member: PodMember, canCome: Boolean): Group =
-        change(group.id, { it.voteProblem(member.uid, clock.instant()) }) { latest ->
-            latest.withVote(latest.members.first { it.uid == member.uid }, canCome)
+        change(group.id, { latest -> latest.voteProblem(member.uid, clock.instant()) }) { latest ->
+            latest.withVote(latest.members.first { person -> person.uid == member.uid }, canCome)
         }
 
     // One transaction makes the pod and clears the proposal, so a proposal is scheduled at most once.
     // The pod takes the proposal's id and is public in Discover like any other.
     override suspend fun schedule(group: Group, uid: String): Pair<Group, Pod> = transaction {
         val latest = readGroup(this, group.id)
-        latest.scheduleProblem(uid, clock.instant())?.let { throw GroupActionException(it, latest) }
+        latest.scheduleProblem(uid, clock.instant())?.let { problem -> throw GroupActionException(problem, latest) }
         val pod = latest.scheduledPod()
         val saved = latest.withoutProposal()
         set(pods.document(pod.id), pod.toFirestore())
@@ -171,7 +171,7 @@ class FirestoreGroupRemoteDataSource(
                 return@addSnapshotListener
             }
             val found = snapshot?.documents.orEmpty().mapNotNull { document ->
-                document.data?.let { blockedFromFirestore(document.id, it) }
+                document.data?.let { data -> blockedFromFirestore(document.id, data) }
                     ?: null.also { Log.w(TAG, "Skipped malformed block ${document.id}") }
             }
             trySend(found)
@@ -201,7 +201,7 @@ class FirestoreGroupRemoteDataSource(
         apply: (Group) -> Group,
     ): Group = transaction {
         val latest = readGroup(this, groupId)
-        problem(latest)?.let { throw GroupActionException(it, latest) }
+        problem(latest)?.let { problem -> throw GroupActionException(problem, latest) }
         val saved = apply(latest)
         val changed = changedFields(latest, saved)
         if (changed.isNotEmpty()) update(groups.document(groupId), changed)
@@ -216,16 +216,16 @@ class FirestoreGroupRemoteDataSource(
 
     private fun readGroup(transaction: Transaction, groupId: String): Group {
         val snapshot = transaction.get(groups.document(groupId))
-        return snapshot.data?.let { groupFromFirestore(groupId, it) }
+        return snapshot.data?.let { data -> groupFromFirestore(groupId, data) }
             ?: throw GroupActionException(GroupProblem.NOT_FOUND)
     }
 
     // Firestore may wrap an exception thrown inside the transaction, so find ours again.
     private suspend fun <T> transaction(block: Transaction.() -> T): T {
         try {
-            return firestore.runTransaction { it.block() }.await()
+            return firestore.runTransaction { transaction -> transaction.block() }.await()
         } catch (e: Exception) {
-            throw generateSequence<Throwable>(e) { it.cause }.filterIsInstance<GroupActionException>().firstOrNull() ?: e
+            throw generateSequence<Throwable>(e) { error -> error.cause }.filterIsInstance<GroupActionException>().firstOrNull() ?: e
         }
     }
 
