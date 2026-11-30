@@ -33,19 +33,19 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
 
     // An unknown value, say from a newer build, falls back to following the phone.
     override val appearance: Flow<Appearance> = store.data.map { preferences ->
-        Appearance.entries.firstOrNull { it.name == preferences[APPEARANCE] } ?: Appearance.SYSTEM
+        Appearance.entries.firstOrNull { option -> option.name == preferences[APPEARANCE] } ?: Appearance.SYSTEM
     }
 
     override suspend fun setAppearance(appearance: Appearance) {
-        store.edit { it[APPEARANCE] = appearance.name }
+        store.edit { settings -> settings[APPEARANCE] = appearance.name }
     }
 
     override val reminderLead: Flow<ReminderLead> = store.data.map { preferences ->
-        ReminderLead.entries.firstOrNull { it.name == preferences[REMINDER_LEAD] } ?: ReminderLead.OFF
+        ReminderLead.entries.firstOrNull { option -> option.name == preferences[REMINDER_LEAD] } ?: ReminderLead.OFF
     }
 
     override suspend fun setReminderLead(lead: ReminderLead) {
-        store.edit { it[REMINDER_LEAD] = lead.name }
+        store.edit { settings -> settings[REMINDER_LEAD] = lead.name }
     }
 
     private companion object {
