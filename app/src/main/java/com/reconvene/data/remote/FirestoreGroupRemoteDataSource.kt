@@ -51,8 +51,11 @@ class FirestoreGroupRemoteDataSource(
                 close(error)
             } else {
                 val found = snapshot?.documents.orEmpty().mapNotNull { document ->
-                    document.data?.let { data -> groupFromFirestore(document.id, data) }
-                        ?: null.also { Log.w(TAG, "Skipped malformed group ${document.id}") }
+                    val group = document.data?.let { data -> groupFromFirestore(document.id, data) }
+                    if (group == null) {
+                        Log.w(TAG, "Skipped malformed group ${document.id}")
+                    }
+                    group
                 }
                 trySend(found)
             }
@@ -118,9 +121,12 @@ class FirestoreGroupRemoteDataSource(
                 } else {
                     val found = snapshot?.documents.orEmpty().mapNotNull { document ->
                         // Until the server stamps a new message, its time is the phone's estimate.
-                        document.getData(ServerTimestampBehavior.ESTIMATE)
+                        val message = document.getData(ServerTimestampBehavior.ESTIMATE)
                             ?.let { data -> messageFromFirestore(document.id, groupId, data, document.metadata.hasPendingWrites()) }
-                            ?: null.also { Log.w(TAG, "Skipped malformed message ${document.id} in $groupId") }
+                        if (message == null) {
+                            Log.w(TAG, "Skipped malformed message ${document.id} in $groupId")
+                        }
+                        message
                     }
                     trySend(found)
                 }
@@ -173,8 +179,11 @@ class FirestoreGroupRemoteDataSource(
                 close(error)
             } else {
                 val found = snapshot?.documents.orEmpty().mapNotNull { document ->
-                    document.data?.let { data -> blockedFromFirestore(document.id, data) }
-                        ?: null.also { Log.w(TAG, "Skipped malformed block ${document.id}") }
+                    val person = document.data?.let { data -> blockedFromFirestore(document.id, data) }
+                    if (person == null) {
+                        Log.w(TAG, "Skipped malformed block ${document.id}")
+                    }
+                    person
                 }
                 trySend(found)
             }

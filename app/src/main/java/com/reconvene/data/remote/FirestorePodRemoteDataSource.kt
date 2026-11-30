@@ -29,8 +29,11 @@ class FirestorePodRemoteDataSource(
             .get(Source.SERVER)
             .await()
         return snapshot.documents.mapNotNull { document ->
-            document.data?.let { data -> podFromFirestore(document.id, data) }
-                ?: null.also { Log.w(TAG, "Skipped malformed pod ${document.id}") }
+            val pod = document.data?.let { data -> podFromFirestore(document.id, data) }
+            if (pod == null) {
+                Log.w(TAG, "Skipped malformed pod ${document.id}")
+            }
+            pod
         }
     }
 
@@ -42,8 +45,11 @@ class FirestorePodRemoteDataSource(
             .get(Source.SERVER)
             .await()
         return snapshot.documents.mapNotNull { document ->
-            document.data?.let { data -> podFromFirestore(document.id, data) }
-                ?: null.also { Log.w(TAG, "Skipped malformed pod ${document.id}") }
+            val pod = document.data?.let { data -> podFromFirestore(document.id, data) }
+            if (pod == null) {
+                Log.w(TAG, "Skipped malformed pod ${document.id}")
+            }
+            pod
         }
     }
 
@@ -54,8 +60,11 @@ class FirestorePodRemoteDataSource(
             .get(Source.SERVER)
             .await()
         return snapshot.documents.mapNotNull { document ->
-            document.data?.let { data -> podFromFirestore(document.id, data) }
-                ?: null.also { Log.w(TAG, "Skipped malformed pod ${document.id}") }
+            val pod = document.data?.let { data -> podFromFirestore(document.id, data) }
+            if (pod == null) {
+                Log.w(TAG, "Skipped malformed pod ${document.id}")
+            }
+            pod
         }
     }
 
