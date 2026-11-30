@@ -156,6 +156,14 @@ Note that `connectedDebugAndroidTest` uninstalls the app when it finishes, which
 - Firebase settings live in `local.properties`, and `google-services.json` is gitignored. Neither is
   committed. Demos use test pods, not real student data.
 
+## Generative AI use
+
+- We used Claude Code (Anthropic) as a pair programmer to help write and review code, tests and docs,
+  and Codex to review each pull request.
+- We designed each feature ourselves, and read, tested and reviewed every change before merging. CI
+  must pass on every pull request.
+- We keep a log of each material AI suggestion: whether we kept or rejected it, and why.
+
 ## Outside resources and licenses
 
 - Fonts: [IBM Plex Sans and IBM Plex Mono](https://github.com/IBM/plex), under the SIL Open Font
