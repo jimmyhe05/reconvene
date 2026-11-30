@@ -72,7 +72,7 @@ class AppContainer(context: Context) {
     private val reminderScheduler: ReminderScheduler = WorkManagerReminderScheduler(context.applicationContext, clock)
 
     val authRepository: AuthRepository =
-        firebaseApp?.let { FirebaseAuthRepository(FirebaseAuth.getInstance(it)) } ?: UnavailableAuthRepository
+        firebaseApp?.let { app -> FirebaseAuthRepository(FirebaseAuth.getInstance(app)) } ?: UnavailableAuthRepository
 
     // Work that lasts as long as the app, not a screen.
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -81,18 +81,18 @@ class AppContainer(context: Context) {
         // Groups and chat are private, so they leave the device on sign-out. Pods are open to every BU
         // student and stay cached.
         appScope.launch {
-            clearWhenUserChanges(authRepository.currentUser.map { it?.uid }) { groupRepository.clear() }
+            clearWhenUserChanges(authRepository.currentUser.map { user -> user?.uid }) { groupRepository.clear() }
         }
         // Keeps a reminder waiting for each pod the user is going to, while reminders are on. Joining,
         // leaving, a cancellation, signing out or changing the setting reschedules them.
         appScope.launch {
             combine(
-                authRepository.currentUser.map { it?.uid },
+                authRepository.currentUser.map { user -> user?.uid },
                 podRepository.observePods(),
                 settingsRepository.reminderLead,
             ) { uid, pods, lead -> remindersFor(pods, uid, lead, clock.instant()) }
                 .distinctUntilChanged()
-                .collect { reminderScheduler.replaceAll(it) }
+                .collect { reminders -> reminderScheduler.replaceAll(reminders) }
         }
     }
 
@@ -111,7 +111,7 @@ class AppContainer(context: Context) {
 
     private fun firebaseApp(context: Context): FirebaseApp? {
         if (BuildConfig.FIREBASE_PROJECT_ID.isBlank()) return null
-        FirebaseApp.getApps(context).firstOrNull()?.let { return it }
+        FirebaseApp.getApps(context).firstOrNull()?.let { existing -> return existing }
         val options = FirebaseOptions.Builder()
             .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
             .setApplicationId(BuildConfig.FIREBASE_APP_ID)
