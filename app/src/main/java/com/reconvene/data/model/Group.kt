@@ -60,8 +60,10 @@ data class Group(
         else -> null
     }
 
-    fun respondProblem(uid: String, now: Instant): GroupProblem? =
-        changeProblem(now) ?: GroupProblem.NOT_INVITED.takeIf { !isInvited(uid) }
+    fun respondProblem(uid: String, now: Instant): GroupProblem? = changeProblem(now) ?: when {
+        !isInvited(uid) -> GroupProblem.NOT_INVITED
+        else -> null
+    }
 
     fun leaveProblem(uid: String, now: Instant): GroupProblem? = changeProblem(now) ?: when {
         !isMember(uid) -> GroupProblem.NOT_MEMBER
@@ -82,8 +84,10 @@ data class Group(
         else -> null
     }
 
-    fun acceptHandoverProblem(uid: String, now: Instant): GroupProblem? =
-        changeProblem(now) ?: GroupProblem.NO_HANDOVER.takeIf { hostHandover?.uid != uid }
+    fun acceptHandoverProblem(uid: String, now: Instant): GroupProblem? = changeProblem(now) ?: when {
+        hostHandover?.uid != uid -> GroupProblem.NO_HANDOVER
+        else -> null
+    }
 
     // Disbanding twice is allowed and does nothing.
     fun disbandProblem(uid: String, now: Instant): GroupProblem? = when {
@@ -93,11 +97,16 @@ data class Group(
         else -> null
     }
 
-    fun messageProblem(uid: String, now: Instant): GroupProblem? =
-        changeProblem(now) ?: GroupProblem.NOT_MEMBER.takeIf { !isMember(uid) }
+    fun messageProblem(uid: String, now: Instant): GroupProblem? = changeProblem(now) ?: when {
+        !isMember(uid) -> GroupProblem.NOT_MEMBER
+        else -> null
+    }
 
     fun proposeProblem(uid: String, proposal: SessionProposal, now: Instant): GroupProblem? =
-        messageProblem(uid, now) ?: GroupProblem.BAD_PROPOSAL.takeIf { !proposal.isValid(now) }
+        messageProblem(uid, now) ?: when {
+            !proposal.isValid(now) -> GroupProblem.BAD_PROPOSAL
+            else -> null
+        }
 
     fun voteProblem(uid: String, now: Instant): GroupProblem? = messageProblem(uid, now) ?: when {
         proposal == null -> GroupProblem.NO_PROPOSAL
@@ -125,7 +134,7 @@ data class Group(
     // offered to them, so the host isn't left waiting on someone who's gone.
     fun withoutMember(uid: String): Group = copy(
         members = members.filterNot { member -> member.uid == uid },
-        hostHandover = hostHandover?.takeIf { offeredTo -> offeredTo.uid != uid },
+        hostHandover = if (hostHandover != null && hostHandover.uid == uid) null else hostHandover,
         proposal = proposal?.withoutVote(uid),
     )
 
