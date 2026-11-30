@@ -15,7 +15,7 @@ class FirebaseAuthRepository(private val auth: FirebaseAuth) : AuthRepository {
     override val isAvailable = true
 
     override val currentUser: Flow<SignedInUser?> = callbackFlow {
-        val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.toSignedInUser()) }
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth -> trySend(firebaseAuth.currentUser?.toSignedInUser()) }
         auth.addAuthStateListener(listener)
         awaitClose { auth.removeAuthStateListener(listener) }
     }.distinctUntilChanged()

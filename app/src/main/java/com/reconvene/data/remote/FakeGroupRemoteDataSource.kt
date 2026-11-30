@@ -28,7 +28,7 @@ class FakeGroupRemoteDataSource(
     private val delayMillis: Long = 300,
 ) : GroupRemoteDataSource {
 
-    private val groups = MutableStateFlow(sampleGroups(clock).associateBy { it.id })
+    private val groups = MutableStateFlow(sampleGroups(clock).associateBy { group -> group.id })
     private val messages = MutableStateFlow(sampleMessages(clock))
     // Blocker's uid to the people they blocked.
     private val blocked = MutableStateFlow<Map<String, List<PodMember>>>(emptyMap())
@@ -37,49 +37,49 @@ class FakeGroupRemoteDataSource(
     val reports = mutableListOf<MessageReport>()
 
     override fun observeGroups(uid: String): Flow<List<Group>> =
-        groups.map { all -> all.values.filter { it.isMember(uid) || it.isInvited(uid) } }
+        groups.map { all -> all.values.filter { group -> group.isMember(uid) || group.isInvited(uid) } }
 
     override fun observeMessages(groupId: String): Flow<List<GroupMessage>> =
-        messages.map { all -> all.filter { it.groupId == groupId }.sortedBy { it.sentAt } }
+        messages.map { all -> all.filter { message -> message.groupId == groupId }.sortedBy { message -> message.sentAt } }
 
-    override fun observeBlocked(uid: String): Flow<List<PodMember>> = blocked.map { it[uid].orEmpty() }
+    override fun observeBlocked(uid: String): Flow<List<PodMember>> = blocked.map { byBlocker -> byBlocker[uid].orEmpty() }
 
     override suspend fun createGroup(group: Group): Group {
         delay(delayMillis)
         groups.value[group.id]?.let { throw GroupActionException(GroupProblem.ALREADY_KEPT) }
-        groups.update { it + (group.id to group) }
+        groups.update { current -> current + (group.id to group) }
         return group
     }
 
     override suspend fun answerInvite(group: Group, uid: String, accept: Boolean): Group =
-        change(group.id, { it.respondProblem(uid, now()) }) { it.withInviteAnswered(uid, accept) }
+        change(group.id, { latest -> latest.respondProblem(uid, now()) }) { latest -> latest.withInviteAnswered(uid, accept) }
 
     override suspend fun leaveGroup(group: Group, uid: String): Group =
-        change(group.id, { it.leaveProblem(uid, now()) }) { it.withoutMember(uid) }
+        change(group.id, { latest -> latest.leaveProblem(uid, now()) }) { latest -> latest.withoutMember(uid) }
 
     override suspend fun offerHandover(group: Group, uid: String, to: PodMember): Group =
-        change(group.id, { it.handoverProblem(uid, to.uid, now()) }) { it.withHandoverOffered(to) }
+        change(group.id, { latest -> latest.handoverProblem(uid, to.uid, now()) }) { latest -> latest.withHandoverOffered(to) }
 
     override suspend fun withdrawHandover(group: Group, uid: String): Group =
-        change(group.id, { it.withdrawHandoverProblem(uid, now()) }) { it.withoutHandover() }
+        change(group.id, { latest -> latest.withdrawHandoverProblem(uid, now()) }) { latest -> latest.withoutHandover() }
 
     override suspend fun acceptHandover(group: Group, uid: String): Group =
-        change(group.id, { it.acceptHandoverProblem(uid, now()) }) { it.withHandoverAccepted() }
+        change(group.id, { latest -> latest.acceptHandoverProblem(uid, now()) }) { latest -> latest.withHandoverAccepted() }
 
     override suspend fun disbandGroup(group: Group, uid: String): Group =
-        change(group.id, { it.disbandProblem(uid, now()) }) { it.copy(disbanded = true) }
+        change(group.id, { latest -> latest.disbandProblem(uid, now()) }) { latest -> latest.copy(disbanded = true) }
 
     override suspend fun propose(group: Group, proposal: SessionProposal): Group =
-        change(group.id, { it.proposeProblem(proposal.byUid, proposal, now()) }) { it.withProposal(proposal) }
+        change(group.id, { latest -> latest.proposeProblem(proposal.byUid, proposal, now()) }) { latest -> latest.withProposal(proposal) }
 
     override suspend fun vote(group: Group, member: PodMember, canCome: Boolean): Group =
-        change(group.id, { it.voteProblem(member.uid, now()) }) { it.withVote(member, canCome) }
+        change(group.id, { latest -> latest.voteProblem(member.uid, now()) }) { latest -> latest.withVote(member, canCome) }
 
     override suspend fun schedule(group: Group, uid: String): Pair<Group, Pod> {
         var pod: Pod? = null
-        val saved = change(group.id, { it.scheduleProblem(uid, now()) }) {
-            pod = it.scheduledPod()
-            it.withoutProposal()
+        val saved = change(group.id, { latest -> latest.scheduleProblem(uid, now()) }) { latest ->
+            pod = latest.scheduledPod()
+            latest.withoutProposal()
         }
         return saved to requireNotNull(pod)
     }
@@ -87,9 +87,9 @@ class FakeGroupRemoteDataSource(
     override suspend fun sendMessage(message: GroupMessage) {
         delay(delayMillis)
         val group = groups.value[message.groupId] ?: throw GroupActionException(GroupProblem.NOT_FOUND)
-        group.messageProblem(message.authorUid, now())?.let { throw GroupActionException(it, group) }
+        group.messageProblem(message.authorUid, now())?.let { problem -> throw GroupActionException(problem, group) }
         val sent = message.copy(status = MessageStatus.SENT)
-        messages.update { all -> all.filterNot { it.id == sent.id } + sent }
+        messages.update { all -> all.filterNot { message -> message.id == sent.id } + sent }
     }
 
     override suspend fun report(report: MessageReport) {
@@ -98,11 +98,11 @@ class FakeGroupRemoteDataSource(
     }
 
     override suspend fun block(uid: String, blocked: PodMember) {
-        this.blocked.update { all -> all + (uid to all[uid].orEmpty().filterNot { it.uid == blocked.uid } + blocked) }
+        this.blocked.update { all -> all + (uid to all[uid].orEmpty().filterNot { person -> person.uid == blocked.uid } + blocked) }
     }
 
     override suspend fun unblock(uid: String, blockedUid: String) {
-        blocked.update { all -> all + (uid to all[uid].orEmpty().filterNot { it.uid == blockedUid }) }
+        blocked.update { all -> all + (uid to all[uid].orEmpty().filterNot { person -> person.uid == blockedUid }) }
     }
 
     private fun now(): Instant = clock.instant()
@@ -114,9 +114,9 @@ class FakeGroupRemoteDataSource(
     ): Group {
         delay(delayMillis)
         val latest = groups.value[groupId] ?: throw GroupActionException(GroupProblem.NOT_FOUND)
-        problem(latest)?.let { throw GroupActionException(it, latest) }
+        problem(latest)?.let { problem -> throw GroupActionException(problem, latest) }
         val saved = apply(latest)
-        groups.update { it + (saved.id to saved) }
+        groups.update { current -> current + (saved.id to saved) }
         return saved
     }
 }

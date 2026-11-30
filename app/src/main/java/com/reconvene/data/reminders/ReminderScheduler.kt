@@ -24,11 +24,11 @@ data class ReminderChanges(
 
 fun reminderChanges(previous: Map<String, PodReminder>?, wanted: List<PodReminder>): ReminderChanges {
     if (previous == null) return ReminderChanges(cancelEverything = true, cancel = emptySet(), schedule = wanted)
-    val wantedIds = wanted.map { it.podId }.toSet()
+    val wantedIds = wanted.map { reminder -> reminder.podId }.toSet()
     return ReminderChanges(
         cancelEverything = false,
         cancel = previous.keys - wantedIds,
-        schedule = wanted.filter { previous[it.podId] != it },
+        schedule = wanted.filter { reminder -> previous[reminder.podId] != reminder },
     )
 }
 
@@ -44,7 +44,7 @@ class WorkManagerReminderScheduler(context: Context, private val clock: Clock) :
     override fun replaceAll(reminders: List<PodReminder>) {
         val changes = reminderChanges(scheduled, reminders)
         if (changes.cancelEverything) workManager.cancelAllWorkByTag(TAG)
-        changes.cancel.forEach { workManager.cancelUniqueWork(workName(it)) }
+        changes.cancel.forEach { podId -> workManager.cancelUniqueWork(workName(podId)) }
         changes.schedule.forEach { reminder ->
             val request = OneTimeWorkRequestBuilder<PodReminderWorker>()
                 .setInitialDelay(Duration.between(clock.instant(), reminder.remindAt).coerceAtLeast(Duration.ZERO))
@@ -61,7 +61,7 @@ class WorkManagerReminderScheduler(context: Context, private val clock: Clock) :
                 .build()
             workManager.enqueueUniqueWork(workName(reminder.podId), ExistingWorkPolicy.REPLACE, request)
         }
-        scheduled = reminders.associateBy { it.podId }
+        scheduled = reminders.associateBy { reminder -> reminder.podId }
     }
 
     private fun workName(podId: String) = "pod-reminder-$podId"

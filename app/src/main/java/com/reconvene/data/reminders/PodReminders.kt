@@ -21,7 +21,7 @@ data class PodReminder(
 fun remindersFor(pods: List<Pod>, uid: String?, lead: ReminderLead, now: Instant): List<PodReminder> {
     if (uid == null || lead == ReminderLead.OFF) return emptyList()
     return pods
-        .filter { it.hasMember(uid) && !it.canceled }
+        .filter { pod -> pod.hasMember(uid) && !pod.canceled }
         .map { pod ->
             PodReminder(
                 podId = pod.id,
@@ -32,6 +32,6 @@ fun remindersFor(pods: List<Pod>, uid: String?, lead: ReminderLead, now: Instant
                 remindAt = pod.startsAt.minus(Duration.ofMinutes(lead.minutes)),
             )
         }
-        .filter { it.remindAt > now }
-        .sortedBy { it.remindAt }
+        .filter { reminder -> reminder.remindAt > now }
+        .sortedBy { reminder -> reminder.remindAt }
 }

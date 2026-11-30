@@ -73,11 +73,11 @@ fun Group.toFirestore(): Map<String, Any?> = mapOf(
     GroupFields.COURSE to course,
     GroupFields.FROM_POD_ID to fromPodId,
     GroupFields.HOST_UID to hostUid,
-    GroupFields.MEMBERS to members.associate { it.uid to it.name },
-    GroupFields.INVITED to invited.associate { it.uid to it.name },
-    GroupFields.ACCESS to (members + invited).map { it.uid }.distinct().sorted(),
-    GroupFields.HANDOVER to hostHandover?.let {
-        mapOf(GroupFields.HANDOVER_UID to it.uid, GroupFields.HANDOVER_NAME to it.name)
+    GroupFields.MEMBERS to members.associate { member -> member.uid to member.name },
+    GroupFields.INVITED to invited.associate { person -> person.uid to person.name },
+    GroupFields.ACCESS to (members + invited).map { person -> person.uid }.distinct().sorted(),
+    GroupFields.HANDOVER to hostHandover?.let { offeredTo ->
+        mapOf(GroupFields.HANDOVER_UID to offeredTo.uid, GroupFields.HANDOVER_NAME to offeredTo.name)
     },
     GroupFields.PROPOSAL to proposal?.toFirestore(),
     GroupFields.ARCHIVES_AT to Date.from(archivesAt),
@@ -92,7 +92,7 @@ private fun SessionProposal.toFirestore(): Map<String, Any> = mapOf(
     ProposalFields.MEETING_POINT to meetingPoint,
     ProposalFields.MODE to mode.name,
     ProposalFields.BY_UID to byUid,
-    ProposalFields.YES to yes.associate { it.uid to it.name },
+    ProposalFields.YES to yes.associate { voter -> voter.uid to voter.name },
     ProposalFields.NO to no.associateWith { true },
 )
 
@@ -104,7 +104,7 @@ fun groupFromFirestore(id: String, data: Map<String, Any?>): Group? {
     val hostUid = data[GroupFields.HOST_UID] as? String ?: return null
     val members = membersOf(data[GroupFields.MEMBERS])
         // Firestore doesn't keep map order, so put the host first and everyone else by name.
-        ?.sortedWith(compareBy({ it.uid != hostUid }, { it.name }))
+        ?.sortedWith(compareBy({ member -> member.uid != hostUid }, { member -> member.name }))
         ?: return null
     val handover = when (val value = data[GroupFields.HANDOVER]) {
         null -> null
@@ -127,7 +127,7 @@ fun groupFromFirestore(id: String, data: Map<String, Any?>): Group? {
         fromPodId = data[GroupFields.FROM_POD_ID] as? String ?: return null,
         hostUid = hostUid,
         members = members,
-        invited = membersOf(data[GroupFields.INVITED])?.sortedBy { it.name } ?: return null,
+        invited = membersOf(data[GroupFields.INVITED])?.sortedBy { member -> member.name } ?: return null,
         hostHandover = handover,
         proposal = proposal,
         archivesAt = instantOf(data[GroupFields.ARCHIVES_AT]) ?: return null,
@@ -143,7 +143,7 @@ private fun proposalFromFirestore(data: Map<*, *>): SessionProposal? = SessionPr
     meetingPoint = data[ProposalFields.MEETING_POINT] as? String ?: return null,
     mode = (data[ProposalFields.MODE] as? String)?.let(PodMode::fromStored) ?: return null,
     byUid = data[ProposalFields.BY_UID] as? String ?: return null,
-    yes = membersOf(data[ProposalFields.YES])?.sortedBy { it.name } ?: return null,
+    yes = membersOf(data[ProposalFields.YES])?.sortedBy { member -> member.name } ?: return null,
     no = (data[ProposalFields.NO] as? Map<*, *>)?.keys?.filterIsInstance<String>()?.sorted() ?: return null,
 )
 
@@ -233,7 +233,7 @@ fun PodMember.toNewFirestoreBlock(): Map<String, Any> = mapOf(
 
 // The document id is the blocked person's uid. Null for a document without a name.
 fun blockedFromFirestore(blockedUid: String, data: Map<String, Any?>): PodMember? =
-    (data[BlockFields.NAME] as? String)?.let { PodMember(blockedUid, it) }
+    (data[BlockFields.NAME] as? String)?.let { name -> PodMember(blockedUid, name) }
 
 private fun membersOf(value: Any?): List<PodMember>? = (value as? Map<*, *>)
     ?.mapNotNull { (uid, name) -> if (uid is String && name is String) PodMember(uid, name) else null }

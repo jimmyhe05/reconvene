@@ -11,7 +11,7 @@ interface PodRepository {
     // The pod with this id, or null when it isn't stored. Canceled pods still come through, so a
     // screen showing one can say what happened.
     fun observePod(podId: String): Flow<Pod?> =
-        observePods().map { pods -> pods.find { it.id == podId } }
+        observePods().map { pods -> pods.find { pod -> pod.id == podId } }
 
     suspend fun refresh()
 

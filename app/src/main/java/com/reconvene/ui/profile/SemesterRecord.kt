@@ -16,21 +16,21 @@ data class SemesterRecord(
 )
 
 fun semesterRecord(pods: List<Pod>, groups: List<Group>, uid: String, now: Instant): SemesterRecord {
-    val done = pods.filter {
-        it.hasMember(uid) && !it.canceled && it.endsAt <= now && it.startsAt >= SEMESTER_START
+    val done = pods.filter { pod ->
+        pod.hasMember(uid) && !pod.canceled && pod.endsAt <= now && pod.startsAt >= SEMESTER_START
     }
     return SemesterRecord(
         pods = done.size,
-        hosted = done.count { it.hostUid == uid },
+        hosted = done.count { pod -> pod.hostUid == uid },
         studied = done.fold(Duration.ZERO) { total, pod -> total + Duration.between(pod.startsAt, pod.endsAt) },
-        groups = groups.count { it.isMember(uid) && !it.disbanded },
+        groups = groups.count { group -> group.isMember(uid) && !group.disbanded },
     )
 }
 
 // The user's next pod: one they're in that hasn't ended or been canceled, soonest first. A running
 // pod counts, since it's where they should be.
 fun nextPod(pods: List<Pod>, uid: String, now: Instant): Pod? =
-    pods.filter { it.hasMember(uid) && !it.canceled && it.endsAt > now }.minByOrNull { it.startsAt }
+    pods.filter { pod -> pod.hasMember(uid) && !pod.canceled && pod.endsAt > now }.minByOrNull { pod -> pod.startsAt }
 
 // Hours to one decimal, "9.5", the way the record shows them.
 fun Duration.hoursText(): String {

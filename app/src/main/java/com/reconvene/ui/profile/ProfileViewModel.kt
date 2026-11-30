@@ -120,7 +120,7 @@ class ProfileViewModel(
         // Brings in the user's past pods, so the record is right on a new phone, and their groups, so
         // the count is right before the Groups tab is opened. Failures leave what's stored.
         viewModelScope.launch {
-            authRepository.currentUser.map { it?.uid }.distinctUntilChanged().collectLatest { uid ->
+            authRepository.currentUser.map { user -> user?.uid }.distinctUntilChanged().collectLatest { uid ->
                 if (uid != null) {
                     coroutineScope {
                         launch { quietly { podRepository.refreshMine(uid) } }
@@ -155,7 +155,7 @@ class ProfileViewModel(
     }
 
     fun signOut() {
-        progress.update { it.copy(error = null) }
+        progress.update { current -> current.copy(error = null) }
         viewModelScope.launch { authRepository.signOut() }
     }
 

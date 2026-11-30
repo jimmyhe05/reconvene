@@ -37,24 +37,24 @@ class OfflineFirstGroupRepository(
 ) : GroupRepository {
 
     override fun observeGroups(): Flow<List<Group>> =
-        groupDao.observeAll().map { groups -> groups.map { it.toGroup() } }
+        groupDao.observeAll().map { groups -> groups.map { entity -> entity.toGroup() } }
 
     override fun observeGroup(groupId: String): Flow<Group?> =
-        groupDao.observeById(groupId).map { it?.toGroup() }
+        groupDao.observeById(groupId).map { entity -> entity?.toGroup() }
 
     override fun observeMessages(groupId: String): Flow<List<GroupMessage>> =
-        messageDao.observeForGroup(groupId).map { messages -> messages.map { it.toMessage() } }
+        messageDao.observeForGroup(groupId).map { messages -> messages.map { entity -> entity.toMessage() } }
 
     override fun observeBlocked(uid: String): Flow<Set<String>> =
-        remote.observeBlocked(uid).map { people -> people.mapTo(mutableSetOf()) { it.uid } }
+        remote.observeBlocked(uid).map { people -> people.mapTo(mutableSetOf()) { person -> person.uid } }
 
     override fun observeBlockedPeople(uid: String): Flow<List<PodMember>> =
-        remote.observeBlocked(uid).map { people -> people.sortedBy { it.name.lowercase() } }
+        remote.observeBlocked(uid).map { people -> people.sortedBy { person -> person.name.lowercase() } }
 
     // Disbanded groups come from the server so the cache can drop them.
     override suspend fun syncGroups(uid: String, onSynced: () -> Unit) {
         remote.observeGroups(uid).collect { groups ->
-            groupDao.replaceAll(groups.filterNot { it.disbanded }.map { it.toEntity() })
+            groupDao.replaceAll(groups.filterNot { group -> group.disbanded }.map { group -> group.toEntity() })
             onSynced()
         }
     }
@@ -62,7 +62,7 @@ class OfflineFirstGroupRepository(
     // Upserts only, so the user's failed messages, which the server never got, stay until retried.
     override suspend fun syncMessages(groupId: String) {
         remote.observeMessages(groupId).collect { messages ->
-            messageDao.upsertAll(messages.map { it.toEntity() })
+            messageDao.upsertAll(messages.map { message -> message.toEntity() })
         }
     }
 
@@ -70,7 +70,7 @@ class OfflineFirstGroupRepository(
     // and refuses a second group for the same pod.
     override suspend fun keepGroup(podId: String, uid: String, name: String): String {
         val pod = podDao.getById(podId)?.toPod() ?: throw GroupActionException(GroupProblem.NOT_FOUND)
-        pod.keepProblem(uid, name, now())?.let { throw GroupActionException(it) }
+        pod.keepProblem(uid, name, now())?.let { problem -> throw GroupActionException(problem) }
         if (groupDao.getById(podId) != null) throw GroupActionException(GroupProblem.ALREADY_KEPT)
         val saved = remote.createGroup(pod.toNewGroup(name))
         groupDao.upsertAll(listOf(saved.toEntity()))
@@ -78,39 +78,39 @@ class OfflineFirstGroupRepository(
     }
 
     override suspend fun answerInvite(groupId: String, uid: String, accept: Boolean) =
-        change(groupId, uid, { it.respondProblem(uid, now()) }) { remote.answerInvite(it, uid, accept) }
+        change(groupId, uid, { cached -> cached.respondProblem(uid, now()) }) { cached -> remote.answerInvite(cached, uid, accept) }
 
     override suspend fun leaveGroup(groupId: String, uid: String) =
-        change(groupId, uid, { it.leaveProblem(uid, now()) }) { remote.leaveGroup(it, uid) }
+        change(groupId, uid, { cached -> cached.leaveProblem(uid, now()) }) { cached -> remote.leaveGroup(cached, uid) }
 
     override suspend fun offerHandover(groupId: String, uid: String, toUid: String) =
-        change(groupId, uid, { it.handoverProblem(uid, toUid, now()) }) { group ->
-            remote.offerHandover(group, uid, group.members.first { it.uid == toUid })
+        change(groupId, uid, { cached -> cached.handoverProblem(uid, toUid, now()) }) { group ->
+            remote.offerHandover(group, uid, group.members.first { person -> person.uid == toUid })
         }
 
     override suspend fun withdrawHandover(groupId: String, uid: String) =
-        change(groupId, uid, { it.withdrawHandoverProblem(uid, now()) }) { remote.withdrawHandover(it, uid) }
+        change(groupId, uid, { cached -> cached.withdrawHandoverProblem(uid, now()) }) { cached -> remote.withdrawHandover(cached, uid) }
 
     override suspend fun acceptHandover(groupId: String, uid: String) =
-        change(groupId, uid, { it.acceptHandoverProblem(uid, now()) }) { remote.acceptHandover(it, uid) }
+        change(groupId, uid, { cached -> cached.acceptHandoverProblem(uid, now()) }) { cached -> remote.acceptHandover(cached, uid) }
 
     override suspend fun disbandGroup(groupId: String, uid: String) =
-        change(groupId, uid, { it.disbandProblem(uid, now()) }) { remote.disbandGroup(it, uid) }
+        change(groupId, uid, { cached -> cached.disbandProblem(uid, now()) }) { cached -> remote.disbandGroup(cached, uid) }
 
     override suspend fun propose(groupId: String, proposal: SessionProposal) {
         val uid = proposal.byUid
-        change(groupId, uid, { it.proposeProblem(uid, proposal, now()) }) { group ->
-            val proposer = group.members.first { it.uid == uid }
+        change(groupId, uid, { cached -> cached.proposeProblem(uid, proposal, now()) }) { group ->
+            val proposer = group.members.first { person -> person.uid == uid }
             remote.propose(group, proposal.copy(yes = emptyList(), no = emptyList()).withVote(proposer, canCome = true))
         }
     }
 
     override suspend fun vote(groupId: String, member: PodMember, canCome: Boolean) =
-        change(groupId, member.uid, { it.voteProblem(member.uid, now()) }) { remote.vote(it, member, canCome) }
+        change(groupId, member.uid, { cached -> cached.voteProblem(member.uid, now()) }) { cached -> remote.vote(cached, member, canCome) }
 
     override suspend fun schedule(groupId: String, uid: String): Pod {
         var pod: Pod? = null
-        change(groupId, uid, { it.scheduleProblem(uid, now()) }) { group ->
+        change(groupId, uid, { cached -> cached.scheduleProblem(uid, now()) }) { group ->
             val (saved, scheduled) = remote.schedule(group, uid)
             pod = scheduled
             saved
@@ -123,7 +123,7 @@ class OfflineFirstGroupRepository(
     override suspend fun sendMessage(groupId: String, author: PodMember, text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || trimmed.length > MESSAGE_MAX) throw GroupActionException(GroupProblem.BAD_MESSAGE)
-        cachedGroup(groupId).messageProblem(author.uid, now())?.let { throw GroupActionException(it) }
+        cachedGroup(groupId).messageProblem(author.uid, now())?.let { problem -> throw GroupActionException(problem) }
         val message = GroupMessage(
             id = newId(),
             groupId = groupId,
@@ -184,11 +184,11 @@ class OfflineFirstGroupRepository(
         send: suspend (Group) -> Group,
     ) {
         val group = cachedGroup(groupId)
-        problem(group)?.let { throw GroupActionException(it) }
+        problem(group)?.let { problem -> throw GroupActionException(problem) }
         val saved = try {
             send(group)
         } catch (e: GroupActionException) {
-            e.latest?.let { store(it, uid) }
+            e.latest?.let { latest -> store(latest, uid) }
             throw e
         }
         store(saved, uid)

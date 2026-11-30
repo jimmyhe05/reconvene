@@ -65,7 +65,8 @@ object ReminderNotifications {
             CHANNEL,
             context.getString(R.string.reminder_channel),
             NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply { description = context.getString(R.string.reminder_channel_description) }
+        )
+        channel.description = context.getString(R.string.reminder_channel_description)
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 }

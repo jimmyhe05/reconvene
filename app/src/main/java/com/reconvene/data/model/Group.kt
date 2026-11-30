@@ -40,15 +40,15 @@ data class Group(
     val disbanded: Boolean = false,
 ) {
     val hostName: String
-        get() = members.firstOrNull { it.uid == hostUid }?.name.orEmpty()
+        get() = members.firstOrNull { member -> member.uid == hostUid }?.name.orEmpty()
 
     // Everyone who has a seat, invited or not. Invites count toward the limit.
     val size: Int
         get() = members.size + invited.size
 
-    fun isMember(uid: String): Boolean = members.any { it.uid == uid }
+    fun isMember(uid: String): Boolean = members.any { member -> member.uid == uid }
 
-    fun isInvited(uid: String): Boolean = invited.any { it.uid == uid }
+    fun isInvited(uid: String): Boolean = invited.any { person -> person.uid == uid }
 
     fun isReadOnly(now: Instant): Boolean = disbanded || now >= archivesAt
 
@@ -60,8 +60,10 @@ data class Group(
         else -> null
     }
 
-    fun respondProblem(uid: String, now: Instant): GroupProblem? =
-        changeProblem(now) ?: GroupProblem.NOT_INVITED.takeIf { !isInvited(uid) }
+    fun respondProblem(uid: String, now: Instant): GroupProblem? = changeProblem(now) ?: when {
+        !isInvited(uid) -> GroupProblem.NOT_INVITED
+        else -> null
+    }
 
     fun leaveProblem(uid: String, now: Instant): GroupProblem? = changeProblem(now) ?: when {
         !isMember(uid) -> GroupProblem.NOT_MEMBER
@@ -82,8 +84,10 @@ data class Group(
         else -> null
     }
 
-    fun acceptHandoverProblem(uid: String, now: Instant): GroupProblem? =
-        changeProblem(now) ?: GroupProblem.NO_HANDOVER.takeIf { hostHandover?.uid != uid }
+    fun acceptHandoverProblem(uid: String, now: Instant): GroupProblem? = changeProblem(now) ?: when {
+        hostHandover?.uid != uid -> GroupProblem.NO_HANDOVER
+        else -> null
+    }
 
     // Disbanding twice is allowed and does nothing.
     fun disbandProblem(uid: String, now: Instant): GroupProblem? = when {
@@ -93,11 +97,16 @@ data class Group(
         else -> null
     }
 
-    fun messageProblem(uid: String, now: Instant): GroupProblem? =
-        changeProblem(now) ?: GroupProblem.NOT_MEMBER.takeIf { !isMember(uid) }
+    fun messageProblem(uid: String, now: Instant): GroupProblem? = changeProblem(now) ?: when {
+        !isMember(uid) -> GroupProblem.NOT_MEMBER
+        else -> null
+    }
 
     fun proposeProblem(uid: String, proposal: SessionProposal, now: Instant): GroupProblem? =
-        messageProblem(uid, now) ?: GroupProblem.BAD_PROPOSAL.takeIf { !proposal.isValid(now) }
+        messageProblem(uid, now) ?: when {
+            !proposal.isValid(now) -> GroupProblem.BAD_PROPOSAL
+            else -> null
+        }
 
     fun voteProblem(uid: String, now: Instant): GroupProblem? = messageProblem(uid, now) ?: when {
         proposal == null -> GroupProblem.NO_PROPOSAL
@@ -109,12 +118,12 @@ data class Group(
         uid != hostUid -> GroupProblem.NOT_HOST
         proposal == null -> GroupProblem.NO_PROPOSAL
         !proposal.isValid(now) -> GroupProblem.BAD_PROPOSAL
-        proposal.goingWith(members.first { it.uid == hostUid }).size < SCHEDULE_YES_MIN -> GroupProblem.NOT_ENOUGH_YES
+        proposal.goingWith(members.first { member -> member.uid == hostUid }).size < SCHEDULE_YES_MIN -> GroupProblem.NOT_ENOUGH_YES
         else -> null
     }
 
     fun withInviteAnswered(uid: String, accept: Boolean): Group {
-        val member = invited.firstOrNull { it.uid == uid } ?: return this
+        val member = invited.firstOrNull { person -> person.uid == uid } ?: return this
         return copy(
             members = if (accept) members + member else members,
             invited = invited - member,
@@ -124,8 +133,8 @@ data class Group(
     // Leaving also takes back the member's vote, so it can't count toward scheduling, and a handover
     // offered to them, so the host isn't left waiting on someone who's gone.
     fun withoutMember(uid: String): Group = copy(
-        members = members.filterNot { it.uid == uid },
-        hostHandover = hostHandover?.takeIf { it.uid != uid },
+        members = members.filterNot { member -> member.uid == uid },
+        hostHandover = if (hostHandover != null && hostHandover.uid == uid) null else hostHandover,
         proposal = proposal?.withoutVote(uid),
     )
 
@@ -146,13 +155,13 @@ data class Group(
 
     fun withoutProposal(): Group = copy(proposal = null)
 
-    private fun hostFirst(): Group = copy(members = members.sortedBy { it.uid != hostUid })
+    private fun hostFirst(): Group = copy(members = members.sortedBy { member -> member.uid != hostUid })
 
     // The pod the host schedules from the proposal: everyone who said yes is going, the host too.
     // Room for the whole group, so members who didn't vote can still join it.
     fun scheduledPod(): Pod {
         val proposal = requireNotNull(proposal)
-        val host = members.first { it.uid == hostUid }
+        val host = members.first { member -> member.uid == hostUid }
         val going = proposal.goingWith(host)
         return Pod(
             id = proposal.id,
@@ -198,7 +207,7 @@ data class SessionProposal(
 
     // true, false, or null for no answer yet.
     fun voteOf(uid: String): Boolean? = when {
-        yes.any { it.uid == uid } -> true
+        yes.any { voter -> voter.uid == uid } -> true
         uid in no -> false
         else -> null
     }
@@ -208,10 +217,10 @@ data class SessionProposal(
         return if (canCome) cleared.copy(yes = cleared.yes + member) else cleared.copy(no = cleared.no + member.uid)
     }
 
-    fun withoutVote(uid: String): SessionProposal = copy(yes = yes.filterNot { it.uid == uid }, no = no - uid)
+    fun withoutVote(uid: String): SessionProposal = copy(yes = yes.filterNot { voter -> voter.uid == uid }, no = no - uid)
 
     // Scheduling counts the host as going, host first.
-    fun goingWith(host: PodMember): List<PodMember> = listOf(host) + yes.filterNot { it.uid == host.uid }
+    fun goingWith(host: PodMember): List<PodMember> = listOf(host) + yes.filterNot { voter -> voter.uid == host.uid }
 
     companion object {
         val MIN_SESSION: Duration = Duration.ofMinutes(30)
@@ -277,7 +286,7 @@ fun Pod.keepProblem(uid: String, name: String, now: Instant): GroupProblem? = wh
     uid != hostUid -> GroupProblem.NOT_HOST
     canceled || now < startsAt || now >= endsAt -> GroupProblem.NOT_RUNNING
     now >= SEMESTER_END -> GroupProblem.ARCHIVED
-    members.none { it.uid != hostUid } -> GroupProblem.NOBODY_TO_INVITE
+    members.none { member -> member.uid != hostUid } -> GroupProblem.NOBODY_TO_INVITE
     members.size > GROUP_SIZE_MAX -> GroupProblem.FULL
     name.trim().length !in GROUP_NAME_MIN..GROUP_NAME_MAX -> GroupProblem.BAD_NAME
     else -> null
@@ -285,7 +294,7 @@ fun Pod.keepProblem(uid: String, name: String, now: Instant): GroupProblem? = wh
 
 // Everyone else in the pod is invited; nobody is added without accepting.
 fun Pod.toNewGroup(name: String): Group {
-    val host = members.first { it.uid == hostUid }
+    val host = members.first { member -> member.uid == hostUid }
     return Group(
         id = id,
         name = name.trim(),
@@ -293,7 +302,7 @@ fun Pod.toNewGroup(name: String): Group {
         fromPodId = id,
         hostUid = hostUid,
         members = listOf(host),
-        invited = members.filterNot { it.uid == hostUid },
+        invited = members.filterNot { member -> member.uid == hostUid },
     )
 }
 
