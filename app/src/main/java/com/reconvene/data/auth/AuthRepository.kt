@@ -49,6 +49,6 @@ fun AuthRepository.actingUser(): Flow<SignedInUser?> = if (isAvailable) currentU
 
 // How the user appears on a pod
 fun SignedInUser.asMember(): PodMember {
-    val name = displayName?.trim()?.takeIf { it.isNotEmpty() } ?: email.substringBefore('@')
+    val name = displayName?.trim()?.takeIf { trimmed -> trimmed.isNotEmpty() } ?: email.substringBefore('@')
     return PodMember(uid = uid, name = name.take(MEMBER_NAME_MAX))
 }
