@@ -49,13 +49,13 @@ class FirestoreGroupRemoteDataSource(
         val registration = groups.whereArrayContains(GroupFields.ACCESS, uid).addSnapshotListener { snapshot, error ->
             if (error != null) {
                 close(error)
-                return@addSnapshotListener
+            } else {
+                val found = snapshot?.documents.orEmpty().mapNotNull { document ->
+                    document.data?.let { data -> groupFromFirestore(document.id, data) }
+                        ?: null.also { Log.w(TAG, "Skipped malformed group ${document.id}") }
+                }
+                trySend(found)
             }
-            val found = snapshot?.documents.orEmpty().mapNotNull { document ->
-                document.data?.let { data -> groupFromFirestore(document.id, data) }
-                    ?: null.also { Log.w(TAG, "Skipped malformed group ${document.id}") }
-            }
-            trySend(found)
         }
         awaitClose { registration.remove() }
     }
@@ -97,9 +97,12 @@ class FirestoreGroupRemoteDataSource(
         val document = groups.document(group.id)
         val latest = readGroup(this, group.id)
         latest.disbandProblem(uid, clock.instant())?.let { problem -> throw GroupActionException(problem, latest) }
-        if (latest.disbanded) return@transaction latest
-        update(document, mapOf(GroupFields.DISBANDED to true, GroupFields.DISBANDED_AT to FieldValue.serverTimestamp()))
-        latest.copy(disbanded = true)
+        if (latest.disbanded) {
+            latest
+        } else {
+            update(document, mapOf(GroupFields.DISBANDED to true, GroupFields.DISBANDED_AT to FieldValue.serverTimestamp()))
+            latest.copy(disbanded = true)
+        }
     }
 
     // The latest messages, oldest first, live while collected. Metadata changes are included so a
@@ -112,15 +115,15 @@ class FirestoreGroupRemoteDataSource(
             .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
                     close(error)
-                    return@addSnapshotListener
+                } else {
+                    val found = snapshot?.documents.orEmpty().mapNotNull { document ->
+                        // Until the server stamps a new message, its time is the phone's estimate.
+                        document.getData(ServerTimestampBehavior.ESTIMATE)
+                            ?.let { data -> messageFromFirestore(document.id, groupId, data, document.metadata.hasPendingWrites()) }
+                            ?: null.also { Log.w(TAG, "Skipped malformed message ${document.id} in $groupId") }
+                    }
+                    trySend(found)
                 }
-                val found = snapshot?.documents.orEmpty().mapNotNull { document ->
-                    // Until the server stamps a new message, its time is the phone's estimate.
-                    document.getData(ServerTimestampBehavior.ESTIMATE)
-                        ?.let { data -> messageFromFirestore(document.id, groupId, data, document.metadata.hasPendingWrites()) }
-                        ?: null.also { Log.w(TAG, "Skipped malformed message ${document.id} in $groupId") }
-                }
-                trySend(found)
             }
         awaitClose { registration.remove() }
     }
@@ -168,13 +171,13 @@ class FirestoreGroupRemoteDataSource(
         val registration = blocked(uid).addSnapshotListener { snapshot, error ->
             if (error != null) {
                 close(error)
-                return@addSnapshotListener
+            } else {
+                val found = snapshot?.documents.orEmpty().mapNotNull { document ->
+                    document.data?.let { data -> blockedFromFirestore(document.id, data) }
+                        ?: null.also { Log.w(TAG, "Skipped malformed block ${document.id}") }
+                }
+                trySend(found)
             }
-            val found = snapshot?.documents.orEmpty().mapNotNull { document ->
-                document.data?.let { data -> blockedFromFirestore(document.id, data) }
-                    ?: null.also { Log.w(TAG, "Skipped malformed block ${document.id}") }
-            }
-            trySend(found)
         }
         awaitClose { registration.remove() }
     }

@@ -68,25 +68,34 @@ class FirestorePodRemoteDataSource(
 
     // A transaction reads the server's copy first. The security rules check the same limits.
     override suspend fun joinPod(pod: Pod, member: PodMember): Pod = changePod(pod.id) { transaction, document, latest ->
-        if (latest.hasMember(member.uid)) return@changePod latest
-        latest.joinProblem(clock.instant())?.let { problem -> throw PodActionException(problem, latest) }
-        transaction.update(document, FieldPath.of(PodFields.MEMBERS, member.uid), member.name)
-        latest.withMember(member)
+        if (latest.hasMember(member.uid)) {
+            latest
+        } else {
+            latest.joinProblem(clock.instant())?.let { problem -> throw PodActionException(problem, latest) }
+            transaction.update(document, FieldPath.of(PodFields.MEMBERS, member.uid), member.name)
+            latest.withMember(member)
+        }
     }
 
     override suspend fun leavePod(pod: Pod, uid: String): Pod = changePod(pod.id) { transaction, document, latest ->
         if (latest.hostUid == uid) throw PodActionException(PodActionProblem.HOST_CANNOT_LEAVE, latest)
-        if (!latest.hasMember(uid)) return@changePod latest
-        transaction.update(document, FieldPath.of(PodFields.MEMBERS, uid), FieldValue.delete())
-        latest.withoutMember(uid)
+        if (!latest.hasMember(uid)) {
+            latest
+        } else {
+            transaction.update(document, FieldPath.of(PodFields.MEMBERS, uid), FieldValue.delete())
+            latest.withoutMember(uid)
+        }
     }
 
     // A transaction too, so canceling fails offline like joining does, instead of the button spinning until the network is back.
     override suspend fun cancelPod(pod: Pod, uid: String): Pod = changePod(pod.id) { transaction, document, latest ->
         latest.cancelProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem, latest) }
-        if (latest.canceled) return@changePod latest
-        transaction.update(document, PodFields.CANCELED, true)
-        latest.copy(canceled = true)
+        if (latest.canceled) {
+            latest
+        } else {
+            transaction.update(document, PodFields.CANCELED, true)
+            latest.copy(canceled = true)
+        }
     }
 
     // Transactions need the network; offline this fails instead of queueing.
