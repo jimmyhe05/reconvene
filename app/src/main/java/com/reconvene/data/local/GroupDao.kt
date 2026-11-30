@@ -49,7 +49,7 @@ abstract class GroupDao {
     // removed from or that was disbanded goes, and its chat goes with it.
     @Transaction
     open suspend fun replaceAll(groups: List<GroupEntity>) {
-        val keep = groups.map { it.id }
+        val keep = groups.map { group -> group.id }
         deleteAllExcept(keep)
         deleteMessagesOutside(keep)
         upsertAll(groups)
