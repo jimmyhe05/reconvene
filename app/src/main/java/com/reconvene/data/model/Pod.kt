@@ -32,7 +32,7 @@ data class Pod(
     val groupId: String? = null,
 ) {
     val memberNames: List<String>
-        get() = members.map { it.name }
+        get() = members.map { member -> member.name }
 
     val spotsLeft: Int
         get() = (capacity - members.size).coerceAtLeast(0)
@@ -47,7 +47,7 @@ data class Pod(
         else -> PodTiming.UPCOMING
     }
 
-    fun hasMember(uid: String): Boolean = members.any { it.uid == uid }
+    fun hasMember(uid: String): Boolean = members.any { member -> member.uid == uid }
 
     // Why someone who isn't in the pod can't join it now, or null if they can.
     fun joinProblem(now: Instant): PodActionProblem? = when {
@@ -67,7 +67,7 @@ data class Pod(
     fun withMember(member: PodMember): Pod =
         if (hasMember(member.uid)) this else copy(members = members + member)
 
-    fun withoutMember(uid: String): Pod = copy(members = members.filterNot { it.uid == uid })
+    fun withoutMember(uid: String): Pod = copy(members = members.filterNot { member -> member.uid == uid })
 }
 
 // QUIET is "Quiet" and TALK is "Open to chat". Older pods can be saved as COORDINATE
@@ -80,7 +80,7 @@ enum class PodMode {
     companion object {
         // The vibe saved under this name, or null if the name isn't one.
         fun fromStored(name: String): PodMode? =
-            if (name == "COORDINATE") TALK else entries.firstOrNull { it.name == name }
+            if (name == "COORDINATE") TALK else entries.firstOrNull { mode -> mode.name == name }
     }
 }
 

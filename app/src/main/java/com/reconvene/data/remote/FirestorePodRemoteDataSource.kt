@@ -29,7 +29,7 @@ class FirestorePodRemoteDataSource(
             .get(Source.SERVER)
             .await()
         return snapshot.documents.mapNotNull { document ->
-            document.data?.let { podFromFirestore(document.id, it) }
+            document.data?.let { data -> podFromFirestore(document.id, data) }
                 ?: null.also { Log.w(TAG, "Skipped malformed pod ${document.id}") }
         }
     }
@@ -42,7 +42,7 @@ class FirestorePodRemoteDataSource(
             .get(Source.SERVER)
             .await()
         return snapshot.documents.mapNotNull { document ->
-            document.data?.let { podFromFirestore(document.id, it) }
+            document.data?.let { data -> podFromFirestore(document.id, data) }
                 ?: null.also { Log.w(TAG, "Skipped malformed pod ${document.id}") }
         }
     }
@@ -54,7 +54,7 @@ class FirestorePodRemoteDataSource(
             .get(Source.SERVER)
             .await()
         return snapshot.documents.mapNotNull { document ->
-            document.data?.let { podFromFirestore(document.id, it) }
+            document.data?.let { data -> podFromFirestore(document.id, data) }
                 ?: null.also { Log.w(TAG, "Skipped malformed pod ${document.id}") }
         }
     }
@@ -69,7 +69,7 @@ class FirestorePodRemoteDataSource(
     // A transaction reads the server's copy first. The security rules check the same limits.
     override suspend fun joinPod(pod: Pod, member: PodMember): Pod = changePod(pod.id) { transaction, document, latest ->
         if (latest.hasMember(member.uid)) return@changePod latest
-        latest.joinProblem(clock.instant())?.let { throw PodActionException(it, latest) }
+        latest.joinProblem(clock.instant())?.let { problem -> throw PodActionException(problem, latest) }
         transaction.update(document, FieldPath.of(PodFields.MEMBERS, member.uid), member.name)
         latest.withMember(member)
     }
@@ -83,7 +83,7 @@ class FirestorePodRemoteDataSource(
 
     // A transaction too, so canceling fails offline like joining does, instead of the button spinning until the network is back.
     override suspend fun cancelPod(pod: Pod, uid: String): Pod = changePod(pod.id) { transaction, document, latest ->
-        latest.cancelProblem(uid, clock.instant())?.let { throw PodActionException(it, latest) }
+        latest.cancelProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem, latest) }
         if (latest.canceled) return@changePod latest
         transaction.update(document, PodFields.CANCELED, true)
         latest.copy(canceled = true)
@@ -97,12 +97,12 @@ class FirestorePodRemoteDataSource(
         val document = pods.document(podId)
         try {
             return firestore.runTransaction { transaction ->
-                val latest = transaction.get(document).data?.let { podFromFirestore(podId, it) }
+                val latest = transaction.get(document).data?.let { data -> podFromFirestore(podId, data) }
                     ?: throw PodActionException(PodActionProblem.NOT_FOUND)
                 change(transaction, document, latest)
             }.await()
         } catch (e: Exception) {
-            throw generateSequence<Throwable>(e) { it.cause }.filterIsInstance<PodActionException>().firstOrNull() ?: e
+            throw generateSequence<Throwable>(e) { error -> error.cause }.filterIsInstance<PodActionException>().firstOrNull() ?: e
         }
     }
 

@@ -20,21 +20,21 @@ class OfflineFirstPodRepository(
 
     // Read only Room, change it to Pods
     override fun observePods(): Flow<List<Pod>> =
-        podDao.observeAll().map { pods -> pods.map { it.toPod() } }
+        podDao.observeAll().map { pods -> pods.map { entity -> entity.toPod() } }
 
     override fun observePod(podId: String): Flow<Pod?> =
-        podDao.observeById(podId).map { it?.toPod() }
+        podDao.observeById(podId).map { entity -> entity?.toPod() }
 
     override suspend fun refresh() {
-        podDao.upsertAll(remote.fetchPods().map { it.toEntity() })
+        podDao.upsertAll(remote.fetchPods().map { pod -> pod.toEntity() })
     }
 
     override suspend fun refreshMine(uid: String) {
-        podDao.upsertAll(remote.fetchMyPods(uid).map { it.toEntity() })
+        podDao.upsertAll(remote.fetchMyPods(uid).map { pod -> pod.toEntity() })
     }
 
     override suspend fun refreshGroupPods(groupId: String) {
-        podDao.upsertAll(remote.fetchGroupPods(groupId).map { it.toEntity() })
+        podDao.upsertAll(remote.fetchGroupPods(groupId).map { pod -> pod.toEntity() })
     }
 
     override suspend fun createPod(pod: Pod) {
@@ -47,7 +47,7 @@ class OfflineFirstPodRepository(
     override suspend fun joinPod(podId: String, member: PodMember) {
         val pod = cachedPod(podId)
         if (pod.hasMember(member.uid)) return
-        pod.joinProblem(clock.instant())?.let { throw PodActionException(it) }
+        pod.joinProblem(clock.instant())?.let { problem -> throw PodActionException(problem) }
         save { remote.joinPod(pod, member) }
     }
 
@@ -60,7 +60,7 @@ class OfflineFirstPodRepository(
 
     override suspend fun cancelPod(podId: String, uid: String) {
         val pod = cachedPod(podId)
-        pod.cancelProblem(uid, clock.instant())?.let { throw PodActionException(it) }
+        pod.cancelProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem) }
         if (pod.canceled) return
         save { remote.cancelPod(pod, uid) }
     }
@@ -72,7 +72,7 @@ class OfflineFirstPodRepository(
         val saved = try {
             change()
         } catch (e: PodActionException) { // Room first, then ViewModel shows
-            e.latest?.let { podDao.upsertAll(listOf(it.toEntity())) }
+            e.latest?.let { latest -> podDao.upsertAll(listOf(latest.toEntity())) }
             throw e
         }
         podDao.upsertAll(listOf(saved.toEntity()))

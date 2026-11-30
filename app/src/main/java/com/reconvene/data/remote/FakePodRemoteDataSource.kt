@@ -20,12 +20,12 @@ class FakePodRemoteDataSource(private val clock: Clock) : PodRemoteDataSource {
 
     override suspend fun fetchPods(): List<Pod> {
         delay(700)
-        return pods.updateAndGet { it ?: samples() }!!.values.toList()
+        return pods.updateAndGet { current -> current ?: samples() }!!.values.toList()
     }
 
-    override suspend fun fetchMyPods(uid: String): List<Pod> = fetchPods().filter { it.hasMember(uid) }
+    override suspend fun fetchMyPods(uid: String): List<Pod> = fetchPods().filter { pod -> pod.hasMember(uid) }
 
-    override suspend fun fetchGroupPods(groupId: String): List<Pod> = fetchPods().filter { it.groupId == groupId }
+    override suspend fun fetchGroupPods(groupId: String): List<Pod> = fetchPods().filter { pod -> pod.groupId == groupId }
 
     override suspend fun createPod(pod: Pod) {
         store(pod)
@@ -38,11 +38,11 @@ class FakePodRemoteDataSource(private val clock: Clock) : PodRemoteDataSource {
     override suspend fun cancelPod(pod: Pod, uid: String): Pod = store(pod.copy(canceled = true))
 
     private fun store(pod: Pod): Pod {
-        pods.update { (it ?: samples()) + (pod.id to pod) }
+        pods.update { current -> (current ?: samples()) + (pod.id to pod) }
         return pod
     }
 
-    private fun samples(): Map<String, Pod> = samplePods(clock).associateBy { it.id }
+    private fun samples(): Map<String, Pod> = samplePods(clock).associateBy { pod -> pod.id }
 }
 
 private fun sampleMember(name: String) = PodMember(uid = "sample-${name.lowercase()}", name = name)

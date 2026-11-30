@@ -41,7 +41,7 @@ fun Pod.toFirestore(): Map<String, Any?> = mapOf(
     PodFields.CAPACITY to capacity.toLong(),
     PodFields.HOST_UID to hostUid,
     PodFields.HOST_NAME to hostName,
-    PodFields.MEMBERS to members.associate { it.uid to it.name },
+    PodFields.MEMBERS to members.associate { member -> member.uid to member.name },
     PodFields.MODE to mode.name,
     PodFields.CANCELED to canceled,
     PodFields.GROUP_ID to groupId,
@@ -54,7 +54,7 @@ fun podFromFirestore(id: String, data: Map<String, Any?>): Pod? {
     val members = (data[PodFields.MEMBERS] as? Map<*, *>)
         ?.mapNotNull { (uid, name) -> if (uid is String && name is String) PodMember(uid, name) else null }
         // Firestore doesn't keep map order, so put the host first and everyone else by name.
-        ?.sortedWith(compareBy({ it.uid != hostUid }, { it.name }))
+        ?.sortedWith(compareBy({ member -> member.uid != hostUid }, { member -> member.name }))
         ?: return null
     return Pod(
         id = id,
