@@ -35,3 +35,8 @@ fun remindersFor(pods: List<Pod>, uid: String?, lead: ReminderLead, now: Instant
         .filter { reminder -> reminder.remindAt > now }
         .sortedBy { reminder -> reminder.remindAt }
 }
+
+// Checked again when a reminder comes due: the user may have left the pod, or the host canceled it,
+// after the reminder was set. A reminder that ran late past the pod's end isn't worth showing.
+fun reminderStillWanted(pod: Pod, uid: String?, now: Instant): Boolean =
+    uid != null && pod.hasMember(uid) && !pod.canceled && pod.endsAt > now
