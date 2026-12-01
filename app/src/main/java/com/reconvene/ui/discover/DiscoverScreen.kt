@@ -40,7 +40,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -188,13 +187,12 @@ fun DiscoverContent(
     val messageText = message?.let { stringResource(it.textRes) }
     val actionText = message?.actionRes?.let { stringResource(it) }
     LaunchedEffect(message) {
-        if (messageText != null) {
-            // A message with a button stays until it's used or dismissed, so there's time to tap it.
+        if (message != null && messageText != null) {
             val result = snackbarHostState.showSnackbar(
                 message = messageText,
                 actionLabel = actionText,
                 withDismissAction = actionText != null,
-                duration = if (actionText != null) SnackbarDuration.Indefinite else SnackbarDuration.Short,
+                duration = message.duration,
             )
             onMessageShown()
             if (result == SnackbarResult.ActionPerformed) {

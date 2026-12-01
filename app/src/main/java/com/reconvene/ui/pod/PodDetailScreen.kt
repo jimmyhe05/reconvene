@@ -119,8 +119,8 @@ fun PodDetailContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val messageText = message?.let { stringResource(it.textRes) }
     LaunchedEffect(message) {
-        if (messageText != null) {
-            snackbarHostState.showSnackbar(messageText)
+        if (message != null && messageText != null) {
+            snackbarHostState.showSnackbar(messageText, duration = message.duration)
             onMessageShown()
         }
     }
