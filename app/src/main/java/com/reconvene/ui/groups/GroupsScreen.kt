@@ -165,6 +165,7 @@ fun GroupsContent(
                                 onOpen = { onOpenGroup(group.id) },
                             )
                         }
+                        item(key = "another-group") { MutedNote(stringResource(R.string.groups_how_to_start)) }
                     }
                     item(key = "private-note") { PrivateNote(uiState.groups.firstOrNull()?.archivesAt ?: SEMESTER_END) }
                 }
@@ -284,8 +285,13 @@ private fun GroupSurface(modifier: Modifier = Modifier, content: @Composable Col
 @Composable
 private fun PrivateNote(archivesAt: Instant) {
     val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(archivesAt.atZone(ZoneId.systemDefault()))
+    MutedNote(stringResource(R.string.groups_private_note, date))
+}
+
+@Composable
+private fun MutedNote(text: String) {
     Text(
-        text = stringResource(R.string.groups_private_note, date),
+        text = text,
         style = MaterialTheme.typography.bodySmall,
         color = ReconveneTheme.colors.inkMuted,
         modifier = Modifier.padding(top = 8.dp),
