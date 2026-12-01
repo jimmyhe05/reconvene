@@ -22,6 +22,11 @@ val buildingLocations: Map<String, GeoPoint> = mapOf(
     "Science & Engineering Library" to GeoPoint(42.3487, -71.1031),
     "CAS" to GeoPoint(42.3503, -71.1050),
     "Kilachand Center" to GeoPoint(42.3491, -71.1008),
+    // From OpenStreetMap by street address: 765, 640, 565 and 635 Commonwealth Ave.
+    "Pappas Law Library" to GeoPoint(42.3511, -71.1075),
+    "COM" to GeoPoint(42.3488, -71.1023),
+    "Kenmore Classroom Building" to GeoPoint(42.3495, -71.0981),
+    "Sargent College" to GeoPoint(42.3498, -71.1020),
 )
 
 private const val EARTH_RADIUS_METERS = 6_371_000.0

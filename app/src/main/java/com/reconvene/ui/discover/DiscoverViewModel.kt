@@ -18,16 +18,19 @@ import com.reconvene.data.location.UnavailableLocationRepository
 import com.reconvene.data.location.walkingMinutesFrom
 import com.reconvene.data.model.Pod
 import com.reconvene.data.repository.PodRepository
+import com.reconvene.ui.components.minuteTicks
 import com.reconvene.ui.pod.PodActionRunner
 import com.reconvene.ui.pod.PodMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.time.Clock
 
@@ -37,6 +40,8 @@ class DiscoverViewModel(
     private val clock: Clock,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
     private val locationRepository: LocationRepository = UnavailableLocationRepository,
+    // Recomputes the screen each minute (minuteTicks in the app), so times stay current while it's open.
+    private val ticks: Flow<Unit> = flowOf(Unit),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<DiscoverUiState>(DiscoverUiState.Loading)
@@ -165,7 +170,8 @@ class DiscoverViewModel(
                     RefreshStatus.FAILED
                 }
             }
-            combine(podRepository.observePods(), refresh, actions.busyPodIds, filter, here) {
+            val pods = podRepository.observePods().combine(ticks) { pods, _ -> pods }
+            combine(pods, refresh, actions.busyPodIds, filter, here) {
                     pods, refreshStatus, busy, filter, here ->
                 toUiState(pods, refreshStatus, user.uid, busy, filter, here)
             }
@@ -244,6 +250,7 @@ class DiscoverViewModel(
                     clock = container.clock,
                     savedStateHandle = createSavedStateHandle(),
                     locationRepository = container.locationRepository,
+                    ticks = minuteTicks(container.clock),
                 )
             }
         }

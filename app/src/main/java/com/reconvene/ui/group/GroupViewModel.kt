@@ -21,11 +21,13 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.ReportReason
 import com.reconvene.data.repository.GroupRepository
 import com.reconvene.data.repository.PodRepository
+import com.reconvene.ui.components.minuteTicks
 import com.reconvene.ui.create.CreatePodForm
 import com.reconvene.ui.navigation.GroupRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +50,8 @@ class GroupViewModel(
     private val podRepository: PodRepository,
     authRepository: AuthRepository,
     private val clock: Clock,
+    // Recomputes the screen each minute (minuteTicks in the app), so times stay current while it's open.
+    private val ticks: Flow<Unit> = flowOf(Unit),
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
 
@@ -74,7 +78,7 @@ class GroupViewModel(
                 flowOf(GroupUiState.Gone)
             } else {
                 val chat = combine(
-                    groupRepository.observeGroup(groupId),
+                    groupRepository.observeGroup(groupId).combine(ticks) { group, _ -> group },
                     groupRepository.observeMessages(groupId),
                     groupRepository.observeBlocked(user.uid),
                     chatSyncFailed,
@@ -84,6 +88,7 @@ class GroupViewModel(
                 }
                 // The sessions this group scheduled that haven't ended, soonest first.
                 val sessions = podRepository.observePods()
+                    .combine(ticks) { pods, _ -> pods }
                     .catch { emit(emptyList()) }
                     .map { pods ->
                         val now = clock.instant()
@@ -265,6 +270,7 @@ class GroupViewModel(
                     podRepository = container.podRepository,
                     authRepository = container.authRepository,
                     clock = container.clock,
+                    ticks = minuteTicks(container.clock),
                 )
             }
         }

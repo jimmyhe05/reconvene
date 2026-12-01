@@ -12,11 +12,12 @@ import com.reconvene.ReconveneApplication
 import com.reconvene.data.auth.AuthRepository
 import com.reconvene.data.auth.SignedInUser
 import com.reconvene.data.auth.actingUser
-import com.reconvene.data.model.GroupActionException
 import com.reconvene.data.model.Group
+import com.reconvene.data.model.GroupActionException
 import com.reconvene.data.model.Pod
 import com.reconvene.data.repository.GroupRepository
 import com.reconvene.data.repository.PodRepository
+import com.reconvene.ui.components.minuteTicks
 import com.reconvene.ui.navigation.PodDetailRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -38,6 +40,8 @@ class PodDetailViewModel(
     private val clock: Clock,
     private val walkMinutes: Int? = null,
     justCreated: Boolean = false,
+    // Recomputes the screen each minute (minuteTicks in the app), so times stay current while it's open.
+    private val ticks: Flow<Unit> = flowOf(Unit),
 ) : ViewModel() {
 
     private val actions = PodActionRunner(podRepository, viewModelScope)
@@ -58,7 +62,7 @@ class PodDetailViewModel(
     ) { groups, isKeeping -> KeepStatus(groups.any { it.fromPodId == podId }, isKeeping, groups) }
 
     val uiState: StateFlow<PodDetailUiState> =
-        combine(podRepository.observePod(podId), viewer, refresh, actions.busyPodIds, keepStatus) {
+        combine(podRepository.observePod(podId).combine(ticks) { pod, _ -> pod }, viewer, refresh, actions.busyPodIds, keepStatus) {
                 pod, user, refresh, busy, keep ->
             toUiState(pod, user, refresh, podId in busy, keep)
         }
@@ -189,6 +193,7 @@ class PodDetailViewModel(
                     clock = container.clock,
                     walkMinutes = route.walkMinutes,
                     justCreated = route.justCreated,
+                    ticks = minuteTicks(container.clock),
                 )
             }
         }

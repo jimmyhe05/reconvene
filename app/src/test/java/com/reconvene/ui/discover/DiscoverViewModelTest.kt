@@ -14,6 +14,7 @@ import com.reconvene.testing.TestPodRepository
 import com.reconvene.testing.testPod
 import com.reconvene.ui.pod.PodMessage
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,6 +24,7 @@ import org.junit.Test
 import java.io.IOException
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -39,6 +41,28 @@ class DiscoverViewModelTest {
     private val auth = TestAuthRepository()
 
     private fun minutesFromNow(minutes: Long) = now.plus(Duration.ofMinutes(minutes))
+
+    // Left open, the screen recomputes each minute, so "Starts in" counts down and a pod turns Ongoing.
+    @Test
+    fun eachTickRecomputesTheListAtTheCurrentTime() = runTest {
+        var current = now
+        val moving = object : Clock() {
+            override fun getZone(): ZoneId = this@DiscoverViewModelTest.zone
+
+            override fun withZone(zone: ZoneId): Clock = this
+
+            override fun instant(): Instant = current
+        }
+        val ticks = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
+        repository.cache(listOf(testPod(startsAt = minutesFromNow(3))))
+        val viewModel = DiscoverViewModel(repository, auth, moving, ticks = ticks)
+        assertEquals(now, viewModel.content().now)
+
+        current = minutesFromNow(5)
+        ticks.emit(Unit)
+
+        assertEquals(minutesFromNow(5), viewModel.content().now)
+    }
 
     @Test
     fun startsInLoadingUntilRefreshFinishes() {
