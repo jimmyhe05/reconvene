@@ -87,6 +87,10 @@ fun GroupScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val closed by viewModel.closed.collectAsStateWithLifecycle()
+    LaunchedEffect(closed) {
+        if (closed) onBack()
+    }
     GroupContent(
         uiState = uiState,
         onBack = onBack,
@@ -98,6 +102,13 @@ fun GroupScreen(
         onVote = viewModel::vote,
         onSchedule = viewModel::schedule,
         onPropose = viewModel::propose,
+        memberActions = MemberActions(
+            onLeave = viewModel::leave,
+            onOfferHandover = viewModel::offerHandover,
+            onWithdrawHandover = viewModel::withdrawHandover,
+            onAcceptHandover = viewModel::acceptHandover,
+            onDisband = viewModel::disband,
+        ),
         notice = notice,
         onNoticeShown = viewModel::noticeShown,
         modifier = modifier,
@@ -119,6 +130,7 @@ fun GroupContent(
     onVote: (canCome: Boolean) -> Unit = {},
     onSchedule: () -> Unit = {},
     onPropose: (CreatePodForm) -> Unit = {},
+    memberActions: MemberActions = MemberActions(),
     notice: GroupNotice? = null,
     onNoticeShown: () -> Unit = {},
     onOpenPod: (podId: String) -> Unit = {},
@@ -174,10 +186,16 @@ fun GroupContent(
                     // Kept above the tabs, so checking the Plan tab doesn't throw away a half-written message.
                     var draft by rememberSaveable { mutableStateOf("") }
                     Column(Modifier.fillMaxSize()) {
-                        GroupTabRow(tab = tab, needsYourVote = uiState.needsYourVote, onSelect = { tab = it })
+                        GroupTabRow(
+                            tab = tab,
+                            needsYourVote = uiState.needsYourVote,
+                            needsYourAnswer = uiState.handoverToYou,
+                            onSelect = { tab = it },
+                        )
                         when (tab) {
                             GroupTab.CHAT -> Chat(uiState, draft, { draft = it }, onRetrySync, onSend, onRetryMessage, onReport, onBlock)
                             GroupTab.PLAN -> GroupPlan(uiState, onVote, onSchedule, onPropose, onOpenPod = onOpenPod)
+                            GroupTab.MEMBERS -> GroupMembers(uiState, memberActions)
                         }
                     }
                 }
@@ -187,14 +205,15 @@ fun GroupContent(
     }
 }
 
-private enum class GroupTab { CHAT, PLAN }
+private enum class GroupTab { CHAT, PLAN, MEMBERS }
 
-// Tabs, not one long page, so the chat keeps its height at large font sizes. The Plan tab shows a
-// dot while there's a session waiting for the viewer's answer.
+// Tabs, not one long page, so the chat keeps its height at large font sizes. Plan shows a dot while
+// there's a session waiting for the viewer's answer, and Members while the host asks them to take over.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GroupTabRow(tab: GroupTab, needsYourVote: Boolean, onSelect: (GroupTab) -> Unit) {
+private fun GroupTabRow(tab: GroupTab, needsYourVote: Boolean, needsYourAnswer: Boolean, onSelect: (GroupTab) -> Unit) {
     val planLabel = stringResource(if (needsYourVote) R.string.group_tab_plan_needs_vote else R.string.group_tab_plan)
+    val membersLabel = stringResource(if (needsYourAnswer) R.string.group_tab_members_needs_answer else R.string.group_tab_members)
     PrimaryTabRow(selectedTabIndex = tab.ordinal) {
         Tab(
             selected = tab == GroupTab.CHAT,
@@ -208,6 +227,16 @@ private fun GroupTabRow(tab: GroupTab, needsYourVote: Boolean, onSelect: (GroupT
             text = {
                 BadgedBox(badge = { if (needsYourVote) Badge() }) {
                     Text(stringResource(R.string.group_tab_plan))
+                }
+            },
+        )
+        Tab(
+            selected = tab == GroupTab.MEMBERS,
+            onClick = { onSelect(GroupTab.MEMBERS) },
+            modifier = Modifier.semantics { contentDescription = membersLabel },
+            text = {
+                BadgedBox(badge = { if (needsYourAnswer) Badge() }) {
+                    Text(stringResource(R.string.group_tab_members))
                 }
             },
         )
