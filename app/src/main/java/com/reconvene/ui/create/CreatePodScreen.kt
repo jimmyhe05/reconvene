@@ -183,6 +183,7 @@ fun CreatePodContent(
                     form = form,
                     today = uiState.today,
                     startSlots = uiState.startSlots,
+                    startNow = uiState.startNow,
                     error = errors.time?.message(),
                     onFormChange = onFormChange,
                 )
@@ -490,6 +491,8 @@ internal fun WhenFields(
     startSlots: List<LocalTime>,
     error: String?,
     onFormChange: (CreatePodForm) -> Unit,
+    // Offered as a Now chip before the quick start times. Null leaves it out.
+    startNow: LocalTime? = null,
 ) {
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
@@ -506,7 +509,8 @@ internal fun WhenFields(
     }
     // A day or start time that isn't one of the quick chips shows on the row's last chip instead.
     val otherDay = if (form.day in quickDays) null else dayLabel(form.day, today)
-    val otherTime = if (form.startTime in startSlots) null else shortTime.format(form.startTime)
+    val startOptions = listOfNotNull(startNow) + startSlots
+    val otherTime = if (form.startTime in startOptions) null else shortTime.format(form.startTime)
 
     FieldGroup(label = stringResource(R.string.create_day)) {
         ChoiceRow(
@@ -525,9 +529,9 @@ internal fun WhenFields(
     }
     FieldGroup(label = stringResource(R.string.create_starts)) {
         ChoiceRow(
-            options = startSlots,
+            options = startOptions,
             selected = form.startTime,
-            label = { shortTime.format(it) },
+            label = { if (it == startNow) stringResource(R.string.create_start_now) else shortTime.format(it) },
             onSelect = { time -> time?.let { onFormChange(form.withStartTime(it)) } },
         ) {
             PickerChip(

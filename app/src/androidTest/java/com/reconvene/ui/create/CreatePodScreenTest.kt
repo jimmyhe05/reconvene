@@ -100,6 +100,20 @@ class CreatePodScreenTest {
         assertTrue(wentBack)
     }
 
+    // The clock is fixed at 2 PM, so Now starts the pod at 2 PM.
+    @Test
+    fun nowStartsThePodAtTheCurrentMinute() {
+        composeRule.setContent {
+            ReconveneTheme {
+                CreatePodScreen(onBack = {}, onCreated = {}, viewModel = viewModel)
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.create_start_now)).performScrollTo().performClick()
+
+        assertEquals(LocalTime.of(14, 0), viewModel.uiState.value.form.startTime)
+    }
+
     @Test
     fun backOnAnEmptyFormLeavesWithoutAsking() {
         var wentBack = false

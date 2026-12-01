@@ -136,6 +136,11 @@ fun startSlots(day: LocalDate, now: ZonedDateTime): List<LocalTime> {
         .map { it.toLocalTime() }
 }
 
+// The current minute, offered as a Now start for today only. The server takes a start that has
+// passed as long as the pod hasn't ended.
+fun startNow(day: LocalDate, now: ZonedDateTime): LocalTime? =
+    if (day == now.toLocalDate()) now.toLocalTime().truncatedTo(ChronoUnit.MINUTES) else null
+
 // Next half hour at least 15 minutes away, for 90 minutes; tomorrow morning if that runs past midnight.
 fun newPodForm(now: ZonedDateTime): CreatePodForm {
     val start = nextHalfHour(now)

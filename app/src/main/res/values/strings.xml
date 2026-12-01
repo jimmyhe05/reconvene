@@ -257,6 +257,7 @@
     <string name="create_pick_date">Pick a date</string>
     <string name="create_starts">Starts</string>
     <string name="create_other_time">Other time</string>
+    <string name="create_start_now">Now</string>
     <string name="create_start_time">Start time</string>
     <string name="create_length">How long</string>
     <string name="create_when_range">%1$s, %2$s to %3$s</string>
