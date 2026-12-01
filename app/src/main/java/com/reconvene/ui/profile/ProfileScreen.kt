@@ -1,8 +1,10 @@
 package com.reconvene.ui.profile
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -15,8 +17,8 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -117,6 +119,11 @@ fun ProfileScreen(
             onOpenSafety = onOpenSafety,
             onAppearanceChange = viewModel::setAppearance,
             onReminderChange = onReminderChange,
+            onOpenNotificationSettings = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                )
+            },
         ),
     )
 }
@@ -127,6 +134,7 @@ class ProfileActions(
     val onOpenSafety: () -> Unit = {},
     val onAppearanceChange: (Appearance) -> Unit = {},
     val onReminderChange: (ReminderLead) -> Unit = {},
+    val onOpenNotificationSettings: () -> Unit = {},
 )
 
 @Composable
@@ -196,6 +204,10 @@ private fun SignedIn(
                 .padding(top = 6.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
+        // Once Android stops showing the permission dialog, Settings is the only way to turn them on.
+        TextButton(onClick = actions.onOpenNotificationSettings) {
+            Text(stringResource(R.string.nearby_open_settings))
+        }
     }
     SectionLabel(R.string.profile_safety)
     SettingRow(
@@ -230,6 +242,7 @@ private fun SignedIn(
     if (choosingReminder) {
         ChoiceDialog(
             title = stringResource(R.string.profile_reminders),
+            message = stringResource(R.string.profile_reminders_explained),
             options = ReminderLead.entries,
             current = uiState.reminderLead,
             label = { it.labelRes },
@@ -308,14 +321,18 @@ private fun Record(record: SemesterRecord) {
             Stat(record.groups.toString(), R.string.profile_stat_groups, Modifier.weight(1f).padding(start = 14.dp))
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        if (record.hosted > 0) {
-            Text(
-                text = pluralStringResource(R.plurals.profile_hosted, record.hosted, record.hosted),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.inkMuted,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
+        // What the numbers count, since "hours" could read as time actually spent there.
+        val explained = stringResource(R.string.profile_record_explained)
+        Text(
+            text = if (record.hosted > 0) {
+                explained + " " + pluralStringResource(R.plurals.profile_hosted, record.hosted, record.hosted)
+            } else {
+                explained
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkMuted,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 
@@ -378,12 +395,21 @@ private fun <T> ChoiceDialog(
     label: (T) -> Int,
     onChoose: (T) -> Unit,
     onDismiss: () -> Unit,
+    message: String? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(Modifier.selectableGroup()) {
+                message?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
                 options.forEach { option ->
                     Row(
                         modifier = Modifier

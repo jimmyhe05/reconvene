@@ -16,12 +16,12 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.settings.Appearance
 import com.reconvene.data.settings.ReminderLead
 import com.reconvene.ui.theme.ReconveneTheme
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Duration
 
 @RunWith(AndroidJUnit4::class)
 class ProfileContentTest {
@@ -91,6 +91,8 @@ class ProfileContentTest {
         }
 
         composeRule.onNodeWithContentDescription("This semester: 6 pods, 9.5 hours, 2 groups").assertIsDisplayed()
+        val hosted = ApplicationProvider.getApplicationContext<Context>().resources.getQuantityString(R.plurals.profile_hosted, 3, 3)
+        composeRule.onNodeWithText(string(R.string.profile_record_explained) + " " + hosted).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.blocked_title)).performScrollTo().performClick()
         assertEquals("blocked", opened)
 
@@ -102,6 +104,7 @@ class ProfileContentTest {
     @Test
     fun remindersShowTheirLeadAndAskWhenChanged() {
         var chosen: ReminderLead? = null
+        var openedSettings = false
         composeRule.setContent {
             ReconveneTheme {
                 ProfileContent(
@@ -109,14 +112,17 @@ class ProfileContentTest {
                     onSignIn = {},
                     onSignOut = {},
                     remindersBlocked = true,
-                    actions = ProfileActions(onReminderChange = { chosen = it }),
+                    actions = ProfileActions(onReminderChange = { chosen = it }, onOpenNotificationSettings = { openedSettings = true }),
                 )
             }
         }
 
         composeRule.onNodeWithText(string(R.string.reminder_15)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.profile_reminders_blocked)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.nearby_open_settings)).performScrollTo().performClick()
+        assertTrue(openedSettings)
         composeRule.onNodeWithText(string(R.string.profile_reminders)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.profile_reminders_explained)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.reminder_60)).performClick()
         assertEquals(ReminderLead.HOUR_1, chosen)
     }
