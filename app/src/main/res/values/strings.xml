@@ -58,7 +58,6 @@
     <string name="nearby_locating">Finding you</string>
     <string name="nearby_denied">Location isn\'t allowed, so pods stay in time order. You can allow it in Settings.</string>
     <string name="nearby_unavailable">Couldn\'t find your location. Check that location is on, then try again.</string>
-    <string name="pod_hosted_by">Hosted by %1$s</string>
     <string name="pod_hosted_by_going">Hosted by %1$s, %2$d going</string>
     <string name="pod_join">Join</string>
     <string name="pod_joining">Joining</string>
