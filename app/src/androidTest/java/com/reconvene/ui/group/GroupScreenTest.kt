@@ -2,7 +2,9 @@ package com.reconvene.ui.group
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -33,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -75,11 +78,13 @@ class GroupScreenTest {
         database.close()
     }
 
+    private var wentBack = false
+
     private fun open(groupId: String) {
         val viewModel = GroupViewModel(groupId, repository, pods, UnavailableAuthRepository, clock)
         composeRule.setContent {
             ReconveneTheme {
-                GroupScreen(onBack = {}, viewModel = viewModel)
+                GroupScreen(onBack = { wentBack = true }, viewModel = viewModel)
             }
         }
     }
@@ -156,5 +161,57 @@ class GroupScreenTest {
         waitForText(string(R.string.group_plan_none_title))
         // The scheduled session stays on the group's Plan.
         composeRule.onNodeWithText(string(R.string.group_plan_upcoming).uppercase()).assertExists()
+    }
+
+    private fun openMembers(groupId: String) {
+        open(groupId)
+        waitForText(string(R.string.group_tab_members))
+        composeRule.onNodeWithText(string(R.string.group_tab_members)).performClick()
+    }
+
+    @Test
+    fun membersShowsWhoIsInTheGroupAndLeavingAsksFirst() {
+        openMembers("g1")
+        composeRule.onNodeWithText("Maya").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.group_member_host)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.group_you)).assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.group_leave)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.group_leave_title, "Algorithms study group")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.group_leave_confirm)).performClick()
+
+        composeRule.waitUntil(5_000) { wentBack }
+    }
+
+    @Test
+    fun theHostAsksSomeoneToTakeOverAndCanTakeItBack() {
+        openMembers("g3")
+        // The host can't just leave.
+        composeRule.onNodeWithText(string(R.string.group_leave)).assertDoesNotExist()
+
+        composeRule.onNodeWithText(string(R.string.group_handover)).performClick()
+        composeRule.onNode(hasText("Noah") and hasClickAction()).performClick()
+        composeRule.onNodeWithText(string(R.string.group_handover_confirm)).performClick()
+
+        waitForText(context.getString(R.string.group_handover_waiting, "Noah"))
+        composeRule.onNodeWithText(string(R.string.group_handover)).assertDoesNotExist()
+
+        composeRule.onNodeWithText(string(R.string.group_handover_take_back)).performClick()
+        waitForText(string(R.string.group_handover))
+    }
+
+    @Test
+    fun disbandingAsksFirstThenGoesBack() {
+        openMembers("g3")
+
+        composeRule.onNodeWithText(string(R.string.group_disband)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.group_disband_title, "Deep work crew")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+        assertFalse(wentBack)
+
+        composeRule.onNodeWithText(string(R.string.group_disband)).performClick()
+        composeRule.onNodeWithText(string(R.string.group_disband_confirm)).performClick()
+
+        composeRule.waitUntil(5_000) { wentBack }
     }
 }

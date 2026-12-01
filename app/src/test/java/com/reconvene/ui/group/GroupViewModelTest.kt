@@ -217,6 +217,71 @@ class GroupViewModelTest {
     }
 
     @Test
+    fun aMemberLeavesAndTheScreenCloses() = runTest {
+        val viewModel = viewModel("g1")
+        assertFalse(viewModel.closed.value)
+
+        viewModel.leave()
+
+        assertTrue(viewModel.closed.value)
+        assertEquals(GroupUiState.Gone, viewModel.uiState.value)
+    }
+
+    @Test
+    fun theHostLeavesOnlyOnceTheMemberTheyAskedAccepts() = runTest {
+        val viewModel = viewModel("g3")
+
+        viewModel.leave()
+        assertEquals(GroupNotice.HOST_MUST_HAND_OVER, viewModel.notice.value)
+
+        viewModel.offerHandover("sample-noah")
+        assertEquals(GroupNotice.HANDOVER_OFFERED, viewModel.notice.value)
+        assertEquals("sample-noah", viewModel.content().group.hostHandover?.uid)
+        assertTrue(viewModel.content().isHost)
+
+        repository.acceptHandover("g3", "sample-noah")
+
+        assertEquals(GroupUiState.Gone, viewModel.uiState.value)
+    }
+
+    @Test
+    fun theHostCanTakeBackTheirOffer() = runTest {
+        val viewModel = viewModel("g3")
+        viewModel.offerHandover("sample-noah")
+
+        viewModel.withdrawHandover()
+
+        assertNull(viewModel.content().group.hostHandover)
+    }
+
+    @Test
+    fun aMemberAskedToTakeOverCanAcceptAndBecomesHost() = runTest {
+        val viewModel = viewModel("g1")
+        assertFalse(viewModel.content().handoverToYou)
+
+        val group = viewModel.content().group
+        fake.offerHandover(group, group.hostUid, group.members.first { it.uid == LOCAL_USER.uid })
+        assertTrue(viewModel.content().handoverToYou)
+
+        viewModel.acceptHandover()
+
+        assertEquals(GroupNotice.YOU_ARE_HOST, viewModel.notice.value)
+        assertTrue(viewModel.content().isHost)
+        assertFalse(viewModel.content().handoverToYou)
+        assertFalse(viewModel.content().group.isMember(group.hostUid))
+    }
+
+    @Test
+    fun theHostDisbandsAndTheScreenCloses() = runTest {
+        val viewModel = viewModel("g3")
+
+        viewModel.disband()
+
+        assertTrue(viewModel.closed.value)
+        assertEquals(GroupUiState.Gone, viewModel.uiState.value)
+    }
+
+    @Test
     fun chatThatCantSyncStillShowsTheGroup() = runTest {
         remote.failMessageSync = true
         val viewModel = viewModel("g1")

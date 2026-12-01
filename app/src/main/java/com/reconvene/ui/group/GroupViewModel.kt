@@ -61,6 +61,10 @@ class GroupViewModel(
     private val _notice = MutableStateFlow<GroupNotice?>(null)
     val notice: StateFlow<GroupNotice?> = _notice.asStateFlow()
 
+    // Set once the viewer has left or disbanded the group, so the screen goes back to Groups.
+    private val _closed = MutableStateFlow(false)
+    val closed: StateFlow<Boolean> = _closed.asStateFlow()
+
     // Reads the user straight from auth, like the Groups tab, so it stays Loading until auth answers.
     // Who's blocked depends on who's signed in, hence the switch per user.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -138,6 +142,30 @@ class GroupViewModel(
     // The new pod is saved for Discover before this returns.
     fun schedule() = runAction(GroupNotice.SCHEDULED) { user ->
         groupRepository.schedule(groupId, user.uid)
+    }
+
+    fun leave() = runAction { user ->
+        groupRepository.leaveGroup(groupId, user.uid)
+        _closed.value = true
+    }
+
+    // The host stays until the member accepts, and leaves then.
+    fun offerHandover(toUid: String) = runAction(GroupNotice.HANDOVER_OFFERED) { user ->
+        groupRepository.offerHandover(groupId, user.uid, toUid)
+    }
+
+    // The host takes the offer back, or the member it was made to declines.
+    fun withdrawHandover() = runAction { user ->
+        groupRepository.withdrawHandover(groupId, user.uid)
+    }
+
+    fun acceptHandover() = runAction(GroupNotice.YOU_ARE_HOST) { user ->
+        groupRepository.acceptHandover(groupId, user.uid)
+    }
+
+    fun disband() = runAction { user ->
+        groupRepository.disbandGroup(groupId, user.uid)
+        _closed.value = true
     }
 
     fun noticeShown() {

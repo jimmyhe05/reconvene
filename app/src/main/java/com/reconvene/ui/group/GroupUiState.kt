@@ -49,16 +49,24 @@ sealed interface GroupUiState {
 
         val canSchedule: Boolean
             get() = isHost && !isReadOnly && yesCount >= SCHEDULE_YES_MIN
+
+        // The host asked the viewer to take over, and is waiting for an answer.
+        val handoverToYou: Boolean
+            get() = !isReadOnly && group.hostHandover?.uid == viewerUid
     }
 }
 
-// A one-off message for the snackbar: the first four confirm, the rest say why something didn't happen.
+// A one-off message for the snackbar: the first six confirm, the rest say why something didn't happen.
 enum class GroupNotice(@StringRes val textRes: Int) {
     REPORTED(R.string.group_reported),
     BLOCKED(R.string.group_blocked),
     PROPOSED(R.string.group_proposed),
     SCHEDULED(R.string.group_scheduled),
+    HANDOVER_OFFERED(R.string.group_handover_offered),
+    YOU_ARE_HOST(R.string.group_you_are_host),
     GONE(R.string.group_error_gone),
+    HOST_MUST_HAND_OVER(R.string.group_error_host_must_hand_over),
+    NO_HANDOVER(R.string.group_error_no_handover),
     READ_ONLY(R.string.group_error_read_only),
     NOT_HOST(R.string.group_error_not_host),
     NOT_MEMBER(R.string.group_error_not_member),
@@ -78,6 +86,8 @@ fun GroupProblem.toNotice(): GroupNotice = when (this) {
     GroupProblem.BAD_PROPOSAL -> GroupNotice.BAD_PROPOSAL
     GroupProblem.NOT_ENOUGH_YES -> GroupNotice.NOT_ENOUGH_YES
     GroupProblem.BAD_MESSAGE -> GroupNotice.BAD_MESSAGE
-    // Invites, handovers and keeping a pod don't happen on this screen.
+    GroupProblem.HOST_MUST_HAND_OVER -> GroupNotice.HOST_MUST_HAND_OVER
+    GroupProblem.NO_HANDOVER -> GroupNotice.NO_HANDOVER
+    // Invites and keeping a pod don't happen on this screen.
     else -> GroupNotice.FAILED
 }

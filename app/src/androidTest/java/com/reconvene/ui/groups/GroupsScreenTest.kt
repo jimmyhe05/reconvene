@@ -2,6 +2,9 @@ package com.reconvene.ui.groups
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -72,6 +75,11 @@ class GroupsScreenTest {
         waitForText(invites, present = false)
         composeRule.onNodeWithText("Signals study group").assertIsDisplayed()
         waitForText(context.getString(R.string.groups_joined))
+
+        // Under Your groups, how to start another one.
+        val howToStart = context.getString(R.string.groups_how_to_start)
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(howToStart))
+        composeRule.onNodeWithText(howToStart).assertIsDisplayed()
     }
 
     @Test
