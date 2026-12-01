@@ -137,6 +137,7 @@ class AccessibilityAuditTest {
                 invites = groups.filter { it.isInvited(LOCAL_USER.uid) },
                 groups = groups.filter { it.isMember(LOCAL_USER.uid) },
                 viewerUid = LOCAL_USER.uid,
+                now = now,
             ),
         )
     }

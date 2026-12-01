@@ -13,7 +13,9 @@ import com.reconvene.data.auth.actingUser
 import com.reconvene.data.model.Group
 import com.reconvene.data.model.GroupActionException
 import com.reconvene.data.model.GroupProblem
+import com.reconvene.data.model.Pod
 import com.reconvene.data.repository.GroupRepository
+import com.reconvene.data.repository.PodRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,13 +24,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Clock
 
 class GroupsViewModel(
     private val groupRepository: GroupRepository,
     authRepository: AuthRepository,
+    podRepository: PodRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val viewer: StateFlow<SignedInUser?> =
@@ -43,10 +49,16 @@ class GroupsViewModel(
 
     // Reads the user straight from auth, not from viewer, so the screen stays Loading until auth
     // answers instead of flashing the signed-out prompt.
+    // Sessions come from the pods already stored: Discover refreshes them, since scheduled sessions are
+    // posted there. If they can't be read, the cards just don't show one.
+    private val sessions = podRepository.observePods()
+        .map { pods -> pods.filter { pod -> pod.groupId != null } }
+        .catch { emit(emptyList()) }
+
     val uiState: StateFlow<GroupsUiState> =
-        combine(groupRepository.observeGroups(), authRepository.actingUser(), syncStatus, busyGroupIds) {
-                groups, user, sync, busy ->
-            toUiState(groups, user, sync, busy)
+        combine(groupRepository.observeGroups(), authRepository.actingUser(), syncStatus, busyGroupIds, sessions) {
+                groups, user, sync, busy, upcoming ->
+            toUiState(groups, user, sync, busy, upcoming)
         }
             .catch { emit(GroupsUiState.Error) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GroupsUiState.Loading)
@@ -106,13 +118,15 @@ class GroupsViewModel(
         user: SignedInUser?,
         sync: SyncStatus,
         busy: Set<String>,
+        sessions: List<Pod>,
     ): GroupsUiState {
         if (user == null) return GroupsUiState.SignedOut
         // Filtered by user because Room can still hold the last account's groups until this one syncs.
         val invites = groups.filter { it.isInvited(user.uid) }
         val joined = groups.filter { it.isMember(user.uid) }
         return when {
-            invites.isNotEmpty() || joined.isNotEmpty() -> GroupsUiState.Content(invites, joined, user.uid, busy)
+            invites.isNotEmpty() || joined.isNotEmpty() ->
+                GroupsUiState.Content(invites, joined, user.uid, clock.instant(), busy, sessions)
             sync == SyncStatus.DONE -> GroupsUiState.Empty
             sync == SyncStatus.FAILED -> GroupsUiState.Error
             else -> GroupsUiState.Loading
@@ -125,7 +139,7 @@ class GroupsViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as ReconveneApplication).container
-                GroupsViewModel(container.groupRepository, container.authRepository)
+                GroupsViewModel(container.groupRepository, container.authRepository, container.podRepository, container.clock)
             }
         }
     }

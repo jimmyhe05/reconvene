@@ -3,7 +3,6 @@ package com.reconvene.ui.pod
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,10 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +56,7 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.remote.samplePods
 import com.reconvene.ui.components.EmptyState
+import com.reconvene.ui.components.Initials
 import com.reconvene.ui.components.Tag
 import com.reconvene.ui.discover.PodBadges
 import com.reconvene.ui.discover.hintRes
@@ -350,28 +347,6 @@ private fun MemberRow(member: PodMember, isHost: Boolean, isYou: Boolean) {
         if (isHost) Tag(stringResource(R.string.pod_detail_host), accent = true)
     }
 }
-
-// Initials keep one size at every font scale, so the circle never clips them. The name next to
-// the circle is what TalkBack reads.
-@Composable
-private fun Initials(name: String) {
-    val fontSize = with(LocalDensity.current) { 15.dp.toSp() }
-    Surface(
-        modifier = Modifier
-            .size(40.dp)
-            .clearAndSetSemantics {},
-        shape = CircleShape,
-        color = ReconveneTheme.colors.surfaceDim,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(initialsOf(name), style = MaterialTheme.typography.labelLarge.copy(fontSize = fontSize))
-        }
-    }
-}
-
-internal fun initialsOf(name: String): String =
-    name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
 
 private val previewClock = Clock.fixed(Instant.parse("2026-11-16T19:00:00Z"), ZoneId.of("America/New_York"))
 

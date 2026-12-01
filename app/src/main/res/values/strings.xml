@@ -114,6 +114,18 @@
     <string name="groups_error_title">Couldn\'t load groups</string>
     <string name="groups_invites">Invites</string>
     <string name="groups_yours">Your groups</string>
+    <string name="groups_who_just_you">Just you so far</string>
+    <string name="groups_who_with_you">You, %1$s</string>
+    <plurals name="groups_who_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
+    <string name="groups_next_label">Next</string>
+    <string name="groups_proposed_label">Proposed</string>
+    <string name="groups_next_when">%1$s, %2$s</string>
+    <string name="groups_next_line">%1$s · %2$s</string>
+    <string name="groups_needs_answer">Needs your answer</string>
+    <string name="groups_next_none">No next session yet. Anyone in the group can propose one.</string>
     <string name="groups_how_to_start">To start another group, tap Keep this group on a running pod you host.</string>
     <string name="groups_invited_by">Invited by %1$s · %2$s</string>
     <plurals name="groups_members">
