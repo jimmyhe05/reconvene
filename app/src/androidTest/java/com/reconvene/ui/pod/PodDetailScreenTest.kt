@@ -127,7 +127,10 @@ class PodDetailScreenTest {
     @Test
     fun leavingOffersUndoThatPutsYouBack() {
         showDetail(pod(host = maya))
-        composeRule.onNodeWithText(context.getString(R.string.pod_join)).performClick()
+        val join = context.getString(R.string.pod_join)
+        // The pod and the viewer load on their own, so wait for Join instead of assuming it's there.
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText(join).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText(join).performClick()
 
         composeRule.onNodeWithText(context.getString(R.string.pod_leave)).performClick()
         composeRule.onNodeWithText(context.getString(R.string.pod_left)).assertIsDisplayed()
