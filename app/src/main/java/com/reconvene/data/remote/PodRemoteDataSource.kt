@@ -26,8 +26,9 @@ interface PodRemoteDataSource {
     // The pod as the server changes it, while collected; null once it doesn't exist.
     fun observePod(podId: String): Flow<Pod?>
 
-    // These two don't wait for the server: Firestore saves them on the device and sends them when it can.
-    suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?)
+    // Like joining, these wait for the server and return the pod as it saved it, so a change the
+    // rules refuse is never kept on the phone.
+    suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?): Pod
 
-    suspend fun setHostNote(pod: Pod, uid: String, note: String?)
+    suspend fun setHostNote(pod: Pod, uid: String, note: String?): Pod
 }

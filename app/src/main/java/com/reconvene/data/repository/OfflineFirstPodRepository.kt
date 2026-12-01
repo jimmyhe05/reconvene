@@ -76,8 +76,7 @@ class OfflineFirstPodRepository(
         val pod = cachedPod(podId)
         pod.quickStateProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem) }
         if (pod.states[uid] == state) return
-        podDao.upsertAll(listOf(pod.withQuickState(uid, state).toEntity()))
-        remote.setQuickState(pod, uid, state)
+        save { remote.setQuickState(pod, uid, state) }
     }
 
     override suspend fun setHostNote(podId: String, uid: String, note: String?) {
@@ -85,8 +84,7 @@ class OfflineFirstPodRepository(
         pod.hostNoteProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem) }
         val changed = pod.withHostNote(note)
         if (changed.hostNote == pod.hostNote) return
-        podDao.upsertAll(listOf(changed.toEntity()))
-        remote.setHostNote(pod, uid, changed.hostNote)
+        save { remote.setHostNote(pod, uid, changed.hostNote) }
     }
 
     private suspend fun cachedPod(podId: String): Pod =

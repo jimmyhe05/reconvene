@@ -132,17 +132,19 @@ class FirestorePodRemoteDataSource(
         awaitClose { registration.remove() }
     }
 
-    override suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?) {
-        pods.document(pod.id)
-            .update(FieldPath.of(PodFields.STATES, uid), state?.name ?: FieldValue.delete())
-            .addOnFailureListener { e -> Log.w(TAG, "Firestore rejected the state on pod ${pod.id}", e) }
-    }
+    override suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?): Pod =
+        changePod(pod.id) { transaction, document, latest ->
+            latest.quickStateProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem, latest) }
+            transaction.update(document, FieldPath.of(PodFields.STATES, uid), state?.name ?: FieldValue.delete())
+            latest.withQuickState(uid, state)
+        }
 
-    override suspend fun setHostNote(pod: Pod, uid: String, note: String?) {
-        pods.document(pod.id)
-            .update(PodFields.HOST_NOTE, note ?: FieldValue.delete())
-            .addOnFailureListener { e -> Log.w(TAG, "Firestore rejected the note on pod ${pod.id}", e) }
-    }
+    override suspend fun setHostNote(pod: Pod, uid: String, note: String?): Pod =
+        changePod(pod.id) { transaction, document, latest ->
+            latest.hostNoteProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem, latest) }
+            transaction.update(document, PodFields.HOST_NOTE, note ?: FieldValue.delete())
+            latest.withHostNote(note)
+        }
 
     // Transactions need the network; offline this fails instead of queueing.
     private suspend fun changePod(

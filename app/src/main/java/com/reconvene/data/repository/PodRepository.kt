@@ -37,8 +37,8 @@ interface PodRepository {
     // note show as they change. A repository with no server has nothing to follow.
     suspend fun syncPod(podId: String) = Unit
 
-    // These change the stored pod at once, and throw PodActionException when the user can't.
-    // null clears the state or the note.
+    // Like joining, these wait for the server before the stored pod changes, and throw
+    // PodActionException when the user can't. null clears the state or the note.
     suspend fun setQuickState(podId: String, uid: String, state: QuickState?)
 
     suspend fun setHostNote(podId: String, uid: String, note: String?)

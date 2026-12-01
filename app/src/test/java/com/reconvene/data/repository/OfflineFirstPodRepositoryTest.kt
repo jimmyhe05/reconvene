@@ -224,6 +224,25 @@ class OfflineFirstPodRepositoryTest {
     }
 
     @Test
+    fun aStateOrNoteTheServerRefusesIsNotKept() = runTest {
+        val pod = testPod(id = "a1", startsAt = noon)
+        val remote = TestPodRemoteDataSource { listOf(pod) }
+        val repository = repository(remote)
+        repository.refresh()
+        val ended = pod.copy(endsAt = noon.minusSeconds(60))
+        remote.refuseChange = PodActionException(PodActionProblem.CLOSED, ended)
+
+        val stateError = runCatching { repository.setQuickState("a1", TEST_HOST.uid, QuickState.HERE) }.exceptionOrNull()
+        val noteError = runCatching { repository.setHostNote("a1", TEST_HOST.uid, "Back room") }.exceptionOrNull()
+
+        assertEquals(PodActionProblem.CLOSED, (stateError as PodActionException).problem)
+        assertEquals(PodActionProblem.CLOSED, (noteError as PodActionException).problem)
+        assertEquals(null, cachedPod("a1").stateOf(TEST_HOST.uid))
+        assertEquals(null, cachedPod("a1").hostNote)
+        assertEquals(ended.endsAt, cachedPod("a1").endsAt)
+    }
+
+    @Test
     fun someoneNotGoingCantSetAState() = runTest {
         val remote = TestPodRemoteDataSource { listOf(testPod(id = "a1", startsAt = noon)) }
         val repository = repository(remote)
@@ -301,15 +320,20 @@ private class TestPodRemoteDataSource(private val fetch: () -> List<Pod>) : PodR
     override fun observePod(podId: String): Flow<Pod?> = live
 
     val states = mutableListOf<Pair<String, QuickState?>>()
+    var refuseChange: Exception? = null
 
-    override suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?) {
+    override suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?): Pod {
+        refuseChange?.let { throw it }
         states += uid to state
+        return pod.withQuickState(uid, state)
     }
 
     val notes = mutableListOf<String?>()
 
-    override suspend fun setHostNote(pod: Pod, uid: String, note: String?) {
+    override suspend fun setHostNote(pod: Pod, uid: String, note: String?): Pod {
+        refuseChange?.let { throw it }
         notes += note
+        return pod.withHostNote(note)
     }
 }
 
