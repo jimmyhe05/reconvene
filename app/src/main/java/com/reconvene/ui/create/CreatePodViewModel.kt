@@ -100,6 +100,12 @@ class CreatePodViewModel(
         }
     }
 
+    // Now reads the clock when it's tapped, since the form may have sat open for a while.
+    fun startAtNow() {
+        val form = _uiState.value.form
+        startNow(form.day, ZonedDateTime.now(clock))?.let { updateForm(form.withStartTime(it)) }
+    }
+
     // Called when the screen comes back, since the day, the time and the quick start times go stale.
     fun refreshToday() {
         val now = ZonedDateTime.now(clock)

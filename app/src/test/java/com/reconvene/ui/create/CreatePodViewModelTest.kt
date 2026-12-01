@@ -166,6 +166,18 @@ class CreatePodViewModelTest {
     }
 
     @Test
+    fun nowUsesTheTimeItIsTappedNotWhenTheFormLastChanged() {
+        val movingClock = MovingClock(ZonedDateTime.of(2026, 11, 10, 14, 0, 0, 0, zone).toInstant(), zone)
+        val form = CreatePodViewModel(SavedStateHandle(), repository, movingClock, auth)
+
+        movingClock.now = movingClock.now.plus(Duration.ofMinutes(10))
+        form.startAtNow()
+
+        assertEquals(LocalTime.of(14, 10), form.uiState.value.form.startTime)
+        assertEquals(LocalTime.of(14, 10), form.uiState.value.startNow)
+    }
+
+    @Test
     fun failedSaveLetsTheUserTryAgain() {
         repository.shouldFail = true
         fillIn()

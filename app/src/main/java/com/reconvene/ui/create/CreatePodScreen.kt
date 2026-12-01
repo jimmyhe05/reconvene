@@ -115,6 +115,7 @@ fun CreatePodScreen(
     CreatePodContent(
         uiState = uiState,
         onFormChange = viewModel::updateForm,
+        onStartNow = viewModel::startAtNow,
         onCreate = viewModel::create,
         onBack = onBack,
         modifier = modifier,
@@ -129,6 +130,7 @@ fun CreatePodContent(
     onCreate: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onStartNow: () -> Unit = {},
 ) {
     val form = uiState.form
     val errors = uiState.errors
@@ -199,6 +201,7 @@ fun CreatePodContent(
                     today = uiState.today,
                     startSlots = uiState.startSlots,
                     startNow = uiState.startNow,
+                    onStartNow = onStartNow,
                     error = errors.time?.message(),
                     onFormChange = onFormChange,
                 )
@@ -506,8 +509,10 @@ internal fun WhenFields(
     startSlots: List<LocalTime>,
     error: String?,
     onFormChange: (CreatePodForm) -> Unit,
-    // Offered as a Now chip before the quick start times. Null leaves it out.
+    // Offered as a Now chip before the quick start times. Null leaves it out. Picking it calls
+    // onStartNow, which reads the clock again rather than using this time, which may be old.
     startNow: LocalTime? = null,
+    onStartNow: () -> Unit = {},
 ) {
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
@@ -550,7 +555,13 @@ internal fun WhenFields(
             options = startOptions,
             selected = form.startTime,
             label = { if (it == startNow) stringResource(R.string.create_start_now) else shortTime.format(it) },
-            onSelect = { time -> time?.let { onFormChange(form.withStartTime(it)) } },
+            onSelect = { time ->
+                when {
+                    time == null -> Unit
+                    time == startNow -> onStartNow()
+                    else -> onFormChange(form.withStartTime(time))
+                }
+            },
         ) {
             PickerChip(
                 picked = otherTime,
