@@ -44,7 +44,7 @@ function newPod(overrides = {}) {
 }
 
 describe('a new pod\'s vibe', () => {
-  test('Quiet and Open to chat are allowed', async () => {
+  test('Quiet and Open to talk are allowed', async () => {
     await assertSucceeds(setDoc(doc(as('maya'), 'pods/quiet'), newPod({ mode: 'QUIET' })));
     await assertSucceeds(setDoc(doc(as('maya'), 'pods/talk'), newPod({ mode: 'TALK' })));
   });
