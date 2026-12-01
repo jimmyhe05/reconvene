@@ -4,14 +4,15 @@ import androidx.annotation.StringRes
 import androidx.compose.material3.SnackbarDuration
 import com.reconvene.R
 
-// A one-off message after a create, join, leave, cancel or keep. CREATED, CANCELED and GROUP_KEPT
-// confirm, the rest say why something didn't go through. The LOCATION ones explain why Nearest
+// A one-off message after a create, join, leave, cancel, keep or note. CREATED, CANCELED, GROUP_KEPT
+// and NOTE_SAVED confirm, the rest say why something didn't go through. The LOCATION ones explain why Nearest
 // first stayed off or may be off. actionRes labels a snackbar button for messages the user can act on.
 enum class PodMessage(@StringRes val textRes: Int, @StringRes val actionRes: Int? = null, val isProblem: Boolean = false) {
     CREATED(R.string.pod_created),
     CANCELED(R.string.pod_canceled),
     LEFT(R.string.pod_left, R.string.action_undo),
     GROUP_KEPT(R.string.pod_group_kept),
+    NOTE_SAVED(R.string.pod_note_saved),
     FULL(R.string.pod_error_full, isProblem = true),
     CLOSED(R.string.pod_error_closed, isProblem = true),
     GONE(R.string.pod_error_gone, isProblem = true),

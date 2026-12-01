@@ -7,6 +7,7 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.model.toNewGroup
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.remote.GroupRemoteDataSource
@@ -201,6 +202,56 @@ class PodDetailViewModelTest {
         viewModel.join()
 
         assertEquals(PodMessage.FULL, viewModel.message.value)
+    }
+
+    @Test
+    fun theScreenFollowsThePodWhileItIsOpen() = runTest {
+        repository.cache(listOf(pod))
+        viewModel()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.syncs)
+    }
+
+    @Test
+    fun someoneGoingMarksThemselvesHereAndTapsAgainToClear() = runTest {
+        repository.cache(listOf(running))
+        val viewModel = viewModel()
+        watch(viewModel)
+        val content = { viewModel.uiState.value as PodDetailUiState.Content }
+        assertEquals(true, content().canSetQuickState)
+
+        viewModel.setQuickState(QuickState.HERE)
+        assertEquals(QuickState.HERE, content().myState)
+
+        viewModel.setQuickState(null)
+        assertEquals(null, content().myState)
+        assertEquals(null, viewModel.message.value)
+    }
+
+    @Test
+    fun aRefusedStateSaysWhy() = runTest {
+        repository.cache(listOf(running))
+        val viewModel = viewModel()
+        watch(viewModel)
+        repository.stateError = PodActionException(PodActionProblem.CLOSED)
+
+        viewModel.setQuickState(QuickState.LATE)
+
+        assertEquals(PodMessage.CLOSED, viewModel.message.value)
+    }
+
+    @Test
+    fun theHostsNoteIsSavedAndConfirmed() = runTest {
+        repository.cache(listOf(running))
+        val viewModel = viewModel()
+        watch(viewModel)
+        assertEquals(true, (viewModel.uiState.value as PodDetailUiState.Content).canEditNote)
+
+        viewModel.setHostNote(" Window table ")
+
+        assertEquals("Window table", (viewModel.uiState.value as PodDetailUiState.Content).pod.hostNote)
+        assertEquals(PodMessage.NOTE_SAVED, viewModel.message.value)
     }
 
     @Test

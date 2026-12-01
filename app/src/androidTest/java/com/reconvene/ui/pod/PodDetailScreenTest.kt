@@ -147,6 +147,35 @@ class PodDetailScreenTest {
     }
 
     @Test
+    fun someoneGoingMarksThemselvesHereAndItShowsOnTheirRow() {
+        showDetail(running)
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_state_set_here)).performClick()
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_state_here), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun theHostWritesANoteThatShowsAboveWhoIsGoing() {
+        showDetail(running)
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_note_add)).performClick()
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Window table on the left")
+        composeRule.onNodeWithText(context.getString(R.string.pod_note_save)).performClick()
+
+        composeRule.onNodeWithText("Window table on the left", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.pod_note_edit)).assertIsDisplayed()
+    }
+
+    @Test
+    fun someoneNotGoingSeesNoStateButtonsOrNoteButton() {
+        showDetail(pod(host = maya, startsIn = Duration.ofMinutes(-10)))
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_state_set_here)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.pod_note_add)).assertDoesNotExist()
+    }
+
+    @Test
     fun showsWhoIsGoingAndJoiningAddsYou() {
         showDetail(pod(host = maya))
 
