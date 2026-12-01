@@ -64,7 +64,7 @@ class PodDaoTest {
 
     // An older build could have saved "Okay to coordinate" as COORDINATE, which now reads as Open to talk.
     @Test
-    fun aStoredCoordinatePodReadsAsOpenToChat() = runTest {
+    fun aStoredCoordinatePodReadsAsOpenToTalk() = runTest {
         podDao.upsertAll(listOf(pod(id = "a1").toEntity()))
         database.openHelper.writableDatabase.execSQL("UPDATE pods SET mode = 'COORDINATE' WHERE id = 'a1'")
 

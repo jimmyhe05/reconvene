@@ -16,7 +16,7 @@ class ConvertersTest {
     }
 
     @Test
-    fun anOlderCoordinateRowIsOpenToChatAndAnUnknownOneIsQuiet() {
+    fun anOlderCoordinateRowIsOpenToTalkAndAnUnknownOneIsQuiet() {
         assertEquals(PodMode.TALK, converters.nameToMode("COORDINATE"))
         assertEquals(PodMode.QUIET, converters.nameToMode("LOUD"))
     }

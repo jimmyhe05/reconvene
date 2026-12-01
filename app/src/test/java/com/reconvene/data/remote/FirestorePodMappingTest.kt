@@ -43,7 +43,7 @@ class FirestorePodMappingTest {
     }
 
     @Test
-    fun anOlderOkayToCoordinatePodIsOpenToChat() {
+    fun anOlderOkayToCoordinatePodIsOpenToTalk() {
         val data = testPod(id = "a1", startsAt = noon).toFirestore() + (PodFields.MODE to "COORDINATE")
 
         assertEquals(PodMode.TALK, podFromFirestore("a1", data)!!.mode)
