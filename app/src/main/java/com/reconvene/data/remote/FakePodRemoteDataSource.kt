@@ -3,8 +3,11 @@ package com.reconvene.data.remote
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.QuickState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import java.time.Clock
@@ -36,6 +39,16 @@ class FakePodRemoteDataSource(private val clock: Clock) : PodRemoteDataSource {
     override suspend fun leavePod(pod: Pod, uid: String): Pod = store(pod.withoutMember(uid))
 
     override suspend fun cancelPod(pod: Pod, uid: String): Pod = store(pod.copy(canceled = true))
+
+    override fun observePod(podId: String): Flow<Pod?> = pods.map { current -> current?.get(podId) }
+
+    override suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?) {
+        store(pod.withQuickState(uid, state))
+    }
+
+    override suspend fun setHostNote(pod: Pod, uid: String, note: String?) {
+        store(pod.withHostNote(note))
+    }
 
     private fun store(pod: Pod): Pod {
         pods.update { current -> (current ?: samples()) + (pod.id to pod) }

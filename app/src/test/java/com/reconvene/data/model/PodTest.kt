@@ -2,6 +2,7 @@ package com.reconvene.data.model
 
 import com.reconvene.testing.testPod
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -60,5 +61,40 @@ class PodTest {
         assertEquals(listOf("Host", "Alex"), joined.memberNames)
         assertSame(joined, joined.withMember(alex))
         assertEquals(pod, joined.withoutMember("alex"))
+    }
+
+    @Test
+    fun quickStatesOpenAnHourBeforeTheStartAndCloseAtTheEnd() {
+        assertFalse(pod.quickStatesOpen(start.minus(Duration.ofMinutes(61))))
+        assertTrue(pod.quickStatesOpen(start.minus(Duration.ofMinutes(60))))
+        assertTrue(pod.quickStatesOpen(start.plus(Duration.ofMinutes(59))))
+        assertFalse(pod.quickStatesOpen(start.plus(Duration.ofMinutes(60))))
+        assertFalse(pod.copy(canceled = true).quickStatesOpen(start))
+    }
+
+    @Test
+    fun onlySomeoneGoingHasAStateAndLeavingDropsIt() {
+        val twoGoing = testPod(startsAt = start, members = 2).withQuickState("member-1", QuickState.HERE)
+
+        assertEquals(QuickState.HERE, twoGoing.stateOf("member-1"))
+        assertNull(twoGoing.withQuickState("member-1", null).stateOf("member-1"))
+        assertNull(twoGoing.withoutMember("member-1").states["member-1"])
+        assertNull(pod.copy(states = mapOf("stranger" to QuickState.LATE)).stateOf("stranger"))
+    }
+
+    @Test
+    fun aStateNeedsAMemberAndAPodThatIsStillOn() {
+        assertEquals(PodActionProblem.NOT_MEMBER, pod.quickStateProblem("stranger", start))
+        assertEquals(PodActionProblem.CLOSED, pod.quickStateProblem("host", start.plus(Duration.ofMinutes(60))))
+        assertNull(pod.quickStateProblem("host", start.minus(Duration.ofDays(1))))
+    }
+
+    @Test
+    fun theNoteIsTheHostsTrimmedAndCappedAndBlankClearsIt() {
+        assertEquals(PodActionProblem.NOT_HOST, pod.hostNoteProblem("member-1", start))
+        assertEquals(PodActionProblem.CLOSED, pod.copy(canceled = true).hostNoteProblem("host", start))
+        assertEquals("Back room", pod.withHostNote("  Back room ").hostNote)
+        assertEquals(HOST_NOTE_MAX, pod.withHostNote("x".repeat(200)).hostNote!!.length)
+        assertNull(pod.withHostNote("Back room").withHostNote("   ").hostNote)
     }
 }

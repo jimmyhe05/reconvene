@@ -2,6 +2,8 @@ package com.reconvene.data.remote
 
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.QuickState
+import kotlinx.coroutines.flow.Flow
 
 interface PodRemoteDataSource {
     // Pods that haven't ended, for Discover.
@@ -20,4 +22,12 @@ interface PodRemoteDataSource {
     suspend fun leavePod(pod: Pod, uid: String): Pod
 
     suspend fun cancelPod(pod: Pod, uid: String): Pod
+
+    // The pod as the server changes it, while collected; null once it doesn't exist.
+    fun observePod(podId: String): Flow<Pod?>
+
+    // These two don't wait for the server: Firestore saves them on the device and sends them when it can.
+    suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?)
+
+    suspend fun setHostNote(pod: Pod, uid: String, note: String?)
 }

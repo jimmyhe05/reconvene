@@ -27,6 +27,7 @@ import com.reconvene.R
 import com.reconvene.data.auth.UnavailableAuthRepository
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.repository.PodRepository
 import com.reconvene.ui.theme.ReconveneTheme
 import java.time.Clock
@@ -316,4 +317,8 @@ private class RecordingPodRepository : PodRepository {
     override suspend fun leavePod(podId: String, uid: String) = Unit
 
     override suspend fun cancelPod(podId: String, uid: String) = Unit
+
+    override suspend fun setQuickState(podId: String, uid: String, state: QuickState?) = Unit
+
+    override suspend fun setHostNote(podId: String, uid: String, note: String?) = Unit
 }

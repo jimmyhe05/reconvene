@@ -25,6 +25,7 @@ import com.reconvene.data.location.buildingLocations
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.repository.PodRepository
 import com.reconvene.ui.theme.ReconveneTheme
 import kotlinx.coroutines.flow.Flow
@@ -173,6 +174,10 @@ private class StaticPodRepository(private val pods: List<Pod>) : PodRepository {
     override suspend fun leavePod(podId: String, uid: String) = Unit
 
     override suspend fun cancelPod(podId: String, uid: String) = Unit
+
+    override suspend fun setQuickState(podId: String, uid: String, state: QuickState?) = Unit
+
+    override suspend fun setHostNote(podId: String, uid: String, note: String?) = Unit
 }
 
 private object AtMugar : LocationRepository {

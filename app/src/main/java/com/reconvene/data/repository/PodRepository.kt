@@ -2,6 +2,7 @@ package com.reconvene.data.repository
 
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.QuickState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -31,4 +32,14 @@ interface PodRepository {
 
     // Only the host can cancel. A canceled pod disappears from Discover.
     suspend fun cancelPod(podId: String, uid: String)
+
+    // Keeps the stored pod in step with the server until cancelled, so quick states and the host's
+    // note show as they change. A repository with no server has nothing to follow.
+    suspend fun syncPod(podId: String) = Unit
+
+    // These change the stored pod at once, and throw PodActionException when the user can't.
+    // null clears the state or the note.
+    suspend fun setQuickState(podId: String, uid: String, state: QuickState?)
+
+    suspend fun setHostNote(podId: String, uid: String, note: String?)
 }

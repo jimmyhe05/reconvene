@@ -82,8 +82,8 @@ class PodActionRunner(
         PodActionProblem.FULL -> PodMessage.FULL
         PodActionProblem.CLOSED -> PodMessage.CLOSED
         PodActionProblem.NOT_FOUND -> PodMessage.GONE
-        // Leave shows only to members and Cancel only to the host, so these mean the cached pod
-        // is out of date.
-        PodActionProblem.HOST_CANNOT_LEAVE, PodActionProblem.NOT_HOST -> PodMessage.FAILED
+        // Leave and the quick states show only to members, and Cancel and the note only to the host,
+        // so these mean the cached pod is out of date.
+        PodActionProblem.HOST_CANNOT_LEAVE, PodActionProblem.NOT_HOST, PodActionProblem.NOT_MEMBER -> PodMessage.FAILED
     }
 }

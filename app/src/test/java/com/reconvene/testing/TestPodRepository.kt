@@ -2,6 +2,7 @@ package com.reconvene.testing
 
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.repository.PodRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
@@ -55,5 +56,22 @@ class TestPodRepository : PodRepository {
     override suspend fun cancelPod(podId: String, uid: String) {
         cancelError?.let { throw it }
         cachedPods.value = cachedPods.value.map { if (it.id == podId) it.copy(canceled = true) else it }
+    }
+
+    var stateError: Exception? = null
+
+    override suspend fun setQuickState(podId: String, uid: String, state: QuickState?) {
+        stateError?.let { throw it }
+        cachedPods.value = cachedPods.value.map { if (it.id == podId) it.withQuickState(uid, state) else it }
+    }
+
+    override suspend fun setHostNote(podId: String, uid: String, note: String?) {
+        cachedPods.value = cachedPods.value.map { if (it.id == podId) it.withHostNote(note) else it }
+    }
+
+    var syncs = 0
+
+    override suspend fun syncPod(podId: String) {
+        syncs++
     }
 }

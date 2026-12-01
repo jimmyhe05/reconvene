@@ -25,6 +25,7 @@ import com.reconvene.data.local.toEntity
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.PodRepository
@@ -233,6 +234,11 @@ private class MemoryPodRepository(pod: Pod) : PodRepository {
     override suspend fun leavePod(podId: String, uid: String) = change(podId) { it.withoutMember(uid) }
 
     override suspend fun cancelPod(podId: String, uid: String) = change(podId) { it.copy(canceled = true) }
+
+    override suspend fun setQuickState(podId: String, uid: String, state: QuickState?) =
+        change(podId) { it.withQuickState(uid, state) }
+
+    override suspend fun setHostNote(podId: String, uid: String, note: String?) = change(podId) { it.withHostNote(note) }
 
     private fun change(podId: String, edit: (Pod) -> Pod) =
         pods.update { list -> list.map { if (it.id == podId) edit(it) else it } }
