@@ -16,7 +16,9 @@ import com.reconvene.data.model.GroupProblem
 import com.reconvene.data.model.Pod
 import com.reconvene.data.repository.GroupRepository
 import com.reconvene.data.repository.PodRepository
+import com.reconvene.ui.components.minuteTicks
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -35,6 +38,8 @@ class GroupsViewModel(
     authRepository: AuthRepository,
     podRepository: PodRepository,
     private val clock: Clock,
+    // Recomputes the screen each minute (minuteTicks in the app), so times stay current while it's open.
+    private val ticks: Flow<Unit> = flowOf(Unit),
 ) : ViewModel() {
 
     private val viewer: StateFlow<SignedInUser?> =
@@ -52,6 +57,7 @@ class GroupsViewModel(
     // Sessions come from the pods already stored: Discover refreshes them, since scheduled sessions are
     // posted there. If they can't be read, the cards just don't show one.
     private val sessions = podRepository.observePods()
+        .combine(ticks) { pods, _ -> pods }
         .map { pods -> pods.filter { pod -> pod.groupId != null } }
         .catch { emit(emptyList()) }
 
@@ -139,7 +145,7 @@ class GroupsViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as ReconveneApplication).container
-                GroupsViewModel(container.groupRepository, container.authRepository, container.podRepository, container.clock)
+                GroupsViewModel(container.groupRepository, container.authRepository, container.podRepository, container.clock, minuteTicks(container.clock))
             }
         }
     }
