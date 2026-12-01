@@ -314,6 +314,7 @@
     <string name="profile_safety">Safety</string>
     <string name="profile_appearance">Appearance</string>
     <string name="profile_reminders">Reminders</string>
+    <string name="profile_reminders_explained">A notification before each pod you\'ve joined or are hosting.</string>
     <string name="profile_reminders_blocked">Turn on notifications for this app in your phone\'s settings to get reminders.</string>
     <string name="reminder_off">Off</string>
     <string name="reminder_15">15 min before</string>
@@ -338,9 +339,10 @@
         <item quantity="one">%d group</item>
         <item quantity="other">%d groups</item>
     </plurals>
+    <string name="profile_record_explained">Pods that have ended this semester, not counting canceled ones. Hours are the time each was scheduled for.</string>
     <plurals name="profile_hosted">
-        <item quantity="one">%d of them you hosted</item>
-        <item quantity="other">%d of them you hosted</item>
+        <item quantity="one">You hosted %d of them.</item>
+        <item quantity="other">You hosted %d of them.</item>
     </plurals>
     <string name="profile_why_bu">Why BU only</string>
     <string name="profile_why_verified">Everyone you meet signed in with a verified BU email.</string>
