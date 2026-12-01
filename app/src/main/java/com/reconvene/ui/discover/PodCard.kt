@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -115,7 +116,7 @@ fun PodCardPlaceholder(modifier: Modifier = Modifier) {
 // Status badges for the pod's detail screen.
 @Composable
 fun PodBadges(pod: Pod, now: Instant) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (pod.timing(now) == PodTiming.ONGOING) {
             StatusBadge(BadgeKind.LIVE, stringResource(R.string.badge_ongoing))
         }
