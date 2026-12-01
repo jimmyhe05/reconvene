@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -98,6 +99,8 @@ class PodDetailScreenTest {
                 PodDetailScreen(onBack = {}, viewModel = viewModel)
             }
         }
+        // The screen also waits on Room's groups, which answer on Room's own threads.
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText(pod.title).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -223,7 +226,7 @@ class PodDetailScreenTest {
         showDetail(running)
         val keepThisGroup = context.getString(R.string.keep_group_action)
 
-        composeRule.onNodeWithText(keepThisGroup).performClick()
+        composeRule.onNodeWithText(keepThisGroup).performScrollTo().performClick()
         composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Algo crew")
         composeRule.onNode(hasText(context.getString(R.string.keep_group_confirm)) and hasAnyAncestor(isDialog()))
             .performClick()
@@ -240,7 +243,7 @@ class PodDetailScreenTest {
     fun aGroupNeedsANameOfAtLeastThreeCharacters() {
         showDetail(running)
 
-        composeRule.onNodeWithText(context.getString(R.string.keep_group_action)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.keep_group_action)).performScrollTo().performClick()
         composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Al")
 
         composeRule.onNode(hasText(context.getString(R.string.keep_group_confirm)) and hasAnyAncestor(isDialog()))
