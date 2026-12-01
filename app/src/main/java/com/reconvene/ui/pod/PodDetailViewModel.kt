@@ -80,6 +80,10 @@ class PodDetailViewModel(
         viewer.value?.let { actions.leave(podId, it) }
     }
 
+    fun undoLeave() {
+        viewer.value?.let { actions.undoLeave(it) }
+    }
+
     fun cancel() {
         viewer.value?.let { actions.cancel(podId, it) }
     }

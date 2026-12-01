@@ -78,6 +78,8 @@
     <string name="pod_cancel_body">It will disappear from Discover for everyone, including people who joined. This can\'t be undone.</string>
     <string name="pod_created">Pod created. It\'s on Discover now.</string>
     <string name="pod_canceled">Pod canceled.</string>
+    <string name="pod_left">You left the pod.</string>
+    <string name="action_undo">Undo</string>
     <string name="pod_group_kept">Group created. Invites sent.</string>
     <string name="keep_group_heading">Keep studying together</string>
     <string name="keep_group_body">Pods end. A group lasts the semester, with a chat and a shared plan. Everyone else in this pod gets an invite, and nobody is added without accepting.</string>

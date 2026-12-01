@@ -10,6 +10,7 @@ import com.reconvene.R
 enum class PodMessage(@StringRes val textRes: Int, @StringRes val actionRes: Int? = null, val isProblem: Boolean = false) {
     CREATED(R.string.pod_created),
     CANCELED(R.string.pod_canceled),
+    LEFT(R.string.pod_left, R.string.action_undo),
     GROUP_KEPT(R.string.pod_group_kept),
     FULL(R.string.pod_error_full, isProblem = true),
     CLOSED(R.string.pod_error_closed, isProblem = true),
@@ -22,10 +23,12 @@ enum class PodMessage(@StringRes val textRes: Int, @StringRes val actionRes: Int
     NO_MAPS_APP(R.string.pod_detail_no_maps),
     ;
 
-    // A message with a button stays until it's used or dismissed. A problem stays long enough to
-    // read why, since a confirmation is quick to take in but a reason isn't.
+    // A message with a button stays until it's used or dismissed, except Undo, which is only offered
+    // for a while. A problem stays long enough to read why, since a confirmation is quick to take in
+    // but a reason isn't.
     val duration: SnackbarDuration
         get() = when {
+            this == LEFT -> SnackbarDuration.Long
             actionRes != null -> SnackbarDuration.Indefinite
             isProblem -> SnackbarDuration.Long
             else -> SnackbarDuration.Short

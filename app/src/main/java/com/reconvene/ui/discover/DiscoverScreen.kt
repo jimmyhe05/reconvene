@@ -124,6 +124,7 @@ fun DiscoverScreen(
             onOpenPod = { podId -> onOpenPod(podId, (uiState as? DiscoverUiState.Content)?.walkMinutes?.get(podId)) },
             onJoin = viewModel::join,
             onLeave = viewModel::leave,
+            onUndoLeave = viewModel::undoLeave,
             onCancel = viewModel::cancel,
             onFilterChange = viewModel::updateFilter,
             onClearFilter = viewModel::clearFilter,
@@ -155,6 +156,7 @@ data class PodListActions(
     val onOpenPod: (podId: String) -> Unit = {},
     val onJoin: (podId: String) -> Unit = {},
     val onLeave: (podId: String) -> Unit = {},
+    val onUndoLeave: () -> Unit = {},
     val onCancel: (podId: String) -> Unit = {},
     val onFilterChange: (change: (PodFilter) -> PodFilter) -> Unit = {},
     val onClearFilter: () -> Unit = {},
@@ -199,6 +201,7 @@ fun DiscoverContent(
                 when (message) {
                     PodMessage.LOCATION_DENIED, PodMessage.LOCATION_APPROXIMATE -> actions.onOpenAppSettings()
                     PodMessage.LOCATION_UNAVAILABLE -> actions.onNearestFirst()
+                    PodMessage.LEFT -> actions.onUndoLeave()
                     else -> Unit
                 }
             }

@@ -29,8 +29,19 @@ class PodActionRunner(
         podRepository.joinPod(podId, user.asMember())
     }
 
+    // Leave takes one tap, so the message offers Undo, which joins the same pod again.
+    private var lastLeftPodId: String? = null
+
     fun leave(podId: String, user: SignedInUser) = start(podId) {
         podRepository.leavePod(podId, user.uid)
+        lastLeftPodId = podId
+        _message.value = PodMessage.LEFT
+    }
+
+    fun undoLeave(user: SignedInUser) {
+        val podId = lastLeftPodId ?: return
+        lastLeftPodId = null
+        join(podId, user)
     }
 
     // The buttons ask the host to confirm first. A canceled pod drops out of Discover, so the

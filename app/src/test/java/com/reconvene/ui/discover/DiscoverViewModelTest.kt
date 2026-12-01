@@ -219,6 +219,19 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun leavingOffersUndoWhichJoinsTheSamePodOnce() = runTest {
+        repository.cache(listOf(testPod(id = "a1", startsAt = minutesFromNow(30))))
+        val viewModel = DiscoverViewModel(repository, auth, clock)
+
+        viewModel.leave("a1")
+        assertEquals(PodMessage.LEFT, viewModel.message.value)
+
+        viewModel.undoLeave()
+        viewModel.undoLeave()
+        assertEquals(listOf("a1" to PodMember(TERRIER.uid, "Terrier")), repository.joins)
+    }
+
+    @Test
     fun refusedOrFailedJoinShowsAMessageOnce() = runTest {
         repository.cache(listOf(testPod(id = "a1", startsAt = minutesFromNow(30))))
         val viewModel = DiscoverViewModel(repository, auth, clock)

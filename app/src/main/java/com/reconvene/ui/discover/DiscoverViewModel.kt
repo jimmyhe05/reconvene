@@ -86,6 +86,10 @@ class DiscoverViewModel(
         viewer?.let { actions.leave(podId, it) }
     }
 
+    fun undoLeave() {
+        viewer?.let { actions.undoLeave(it) }
+    }
+
     fun cancel(podId: String) {
         viewer?.let { actions.cancel(podId, it) }
     }
