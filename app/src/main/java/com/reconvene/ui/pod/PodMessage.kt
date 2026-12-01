@@ -16,6 +16,6 @@ enum class PodMessage(@StringRes val textRes: Int, @StringRes val actionRes: Int
     CANT_KEEP(R.string.pod_error_cant_keep),
     FAILED(R.string.pod_error_failed),
     LOCATION_DENIED(R.string.nearby_denied, R.string.nearby_open_settings),
-    LOCATION_UNAVAILABLE(R.string.nearby_unavailable),
+    LOCATION_UNAVAILABLE(R.string.nearby_unavailable, R.string.action_retry),
     NO_MAPS_APP(R.string.pod_detail_no_maps),
 }

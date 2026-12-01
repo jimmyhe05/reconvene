@@ -93,6 +93,7 @@ class DiscoverViewModel(
 
     // The screen calls this once the location permission is granted.
     fun findNearby() {
+        locationAllowed()
         if (here.value == Located.Finding) return
         here.value = Located.Finding
         locateJob = viewModelScope.launch {
@@ -114,6 +115,11 @@ class DiscoverViewModel(
     }
 
     fun locationDenied() = actions.show(PodMessage.LOCATION_DENIED)
+
+    // Takes down "Location isn't allowed" once it is, say after a trip to Settings.
+    fun locationAllowed() {
+        if (message.value == PodMessage.LOCATION_DENIED) actions.messageShown()
+    }
 
     private fun loadPods() {
         loadJob?.cancel()

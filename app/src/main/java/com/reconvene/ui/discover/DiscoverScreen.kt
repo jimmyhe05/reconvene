@@ -70,6 +70,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reconvene.R
@@ -102,6 +103,11 @@ fun DiscoverScreen(
     val context = LocalContext.current
     val askForLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants.values.any { it }) viewModel.findNearby() else viewModel.locationDenied()
+    }
+    // Coming back from Settings with location now allowed.
+    LifecycleResumeEffect(Unit) {
+        if (hasLocationPermission(context)) viewModel.locationAllowed()
+        onPauseOrDispose {}
     }
     val nearby = (uiState as? DiscoverUiState.Content)?.nearby ?: Nearby.OFF
     DiscoverContent(
@@ -181,8 +187,12 @@ fun DiscoverContent(
                 duration = if (actionText != null) SnackbarDuration.Indefinite else SnackbarDuration.Short,
             )
             onMessageShown()
-            if (result == SnackbarResult.ActionPerformed && message == PodMessage.LOCATION_DENIED) {
-                actions.onOpenAppSettings()
+            if (result == SnackbarResult.ActionPerformed) {
+                when (message) {
+                    PodMessage.LOCATION_DENIED -> actions.onOpenAppSettings()
+                    PodMessage.LOCATION_UNAVAILABLE -> actions.onNearestFirst()
+                    else -> Unit
+                }
             }
         }
     }

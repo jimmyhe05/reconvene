@@ -302,6 +302,20 @@ class DiscoverViewModelTest {
         assertEquals(Nearby.OFF, viewModel.content().nearby)
         assertEquals(PodMessage.LOCATION_DENIED, viewModel.message.value)
     }
+
+    @Test
+    fun allowingLocationTakesDownOnlyTheDeniedMessage() = runTest {
+        val viewModel = nearbyViewModel(FixedLocation(null))
+
+        viewModel.locationDenied()
+        viewModel.locationAllowed()
+        assertEquals(null, viewModel.message.value)
+
+        // A different message stays up.
+        viewModel.findNearby()
+        viewModel.locationAllowed()
+        assertEquals(PodMessage.LOCATION_UNAVAILABLE, viewModel.message.value)
+    }
 }
 
 private class FixedLocation(private val point: GeoPoint?) : LocationRepository {
