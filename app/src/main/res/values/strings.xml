@@ -229,6 +229,10 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_create_pod">Create pod</string>
 
+    <string name="create_discard_title">Discard this pod?</string>
+    <string name="create_discard_body">What you\'ve filled in won\'t be saved.</string>
+    <string name="create_discard">Discard</string>
+    <string name="create_keep_editing">Keep editing</string>
     <string name="create_title">New pod</string>
     <string name="create_intro">Set a time, a public spot and a group size.</string>
     <string name="create_counter">%1$d of %2$d</string>

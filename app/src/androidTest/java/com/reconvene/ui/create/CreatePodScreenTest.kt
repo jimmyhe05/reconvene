@@ -79,6 +79,43 @@ class CreatePodScreenTest {
     }
 
     @Test
+    fun backAsksBeforeDiscardingAHalfFilledForm() {
+        var wentBack = false
+        composeRule.setContent {
+            ReconveneTheme {
+                CreatePodScreen(onBack = { wentBack = true }, onCreated = {}, viewModel = viewModel)
+            }
+        }
+        val back = composeRule.onNodeWithContentDescription(string(R.string.action_back))
+
+        composeRule.onNodeWithText(string(R.string.create_topic)).performScrollTo().performTextInput("Algorithms exam review")
+        back.performClick()
+        composeRule.onNodeWithText(string(R.string.create_discard_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.create_keep_editing)).performClick()
+        assertEquals(false, wentBack)
+        assertEquals("Algorithms exam review", viewModel.uiState.value.form.title)
+
+        back.performClick()
+        composeRule.onNodeWithText(string(R.string.create_discard)).performClick()
+        assertTrue(wentBack)
+    }
+
+    @Test
+    fun backOnAnEmptyFormLeavesWithoutAsking() {
+        var wentBack = false
+        composeRule.setContent {
+            ReconveneTheme {
+                CreatePodScreen(onBack = { wentBack = true }, onCreated = {}, viewModel = viewModel)
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        assertTrue(wentBack)
+        composeRule.onNodeWithText(string(R.string.create_discard_title)).assertDoesNotExist()
+    }
+
+    @Test
     fun tappingASuggestedSpotFillsTheMeetingPoint() {
         composeRule.setContent {
             ReconveneTheme {

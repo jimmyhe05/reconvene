@@ -1,5 +1,6 @@
 package com.reconvene.ui.create
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -114,6 +117,19 @@ fun CreatePodContent(
 ) {
     val form = uiState.form
     val errors = uiState.errors
+    // Back with something filled in asks first, from the top bar or the system Back gesture.
+    var confirmingDiscard by rememberSaveable { mutableStateOf(false) }
+    val asksBeforeLeaving = form.hasInput && !uiState.isCreated
+    BackHandler(enabled = asksBeforeLeaving) { confirmingDiscard = true }
+    if (confirmingDiscard) {
+        DiscardDialog(
+            onDiscard = {
+                confirmingDiscard = false
+                onBack()
+            },
+            onKeepEditing = { confirmingDiscard = false },
+        )
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -122,7 +138,7 @@ fun CreatePodContent(
         TopAppBar(
             title = { Text(stringResource(R.string.create_title)) },
             navigationIcon = {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = { if (asksBeforeLeaving) confirmingDiscard = true else onBack() }) {
                     Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
                 }
             },
@@ -698,6 +714,26 @@ internal fun FormError.message(): String = when (this) {
 }
 
 private val previewNow = ZonedDateTime.of(2026, 11, 10, 14, 0, 0, 0, ZoneId.systemDefault())
+@Composable
+private fun DiscardDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text(stringResource(R.string.create_discard_title)) },
+        text = { Text(stringResource(R.string.create_discard_body)) },
+        confirmButton = {
+            TextButton(
+                onClick = onDiscard,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.create_discard))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepEditing) { Text(stringResource(R.string.create_keep_editing)) }
+        },
+    )
+}
+
 private val previewForm = CreatePodForm(
     title = "Algorithms exam review",
     building = "Mugar Library",

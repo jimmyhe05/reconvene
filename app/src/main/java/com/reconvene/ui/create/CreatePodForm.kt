@@ -66,6 +66,10 @@ data class CreatePodForm(
     val capacity: Int = 4,
     val mode: PodMode = PodMode.QUIET,
 ) : Serializable {
+    // Something typed or picked that Back would throw away. Times, size and vibe start filled in.
+    val hasInput: Boolean
+        get() = title.isNotBlank() || course.isNotBlank() || building != null || meetingPoint.isNotBlank()
+
     val meetingPointSuggestions: List<String>
         get() = if (customBuilding) emptyList() else suggestedMeetingPoints[building].orEmpty()
 
