@@ -58,6 +58,22 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun aFailedRefreshMarksCachedPodsOutOfDateUntilARetryWorks() = runTest {
+        repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
+        val viewModel = DiscoverViewModel(repository, auth, clock)
+        assertEquals(false, viewModel.content().outOfDate)
+
+        repository.failRefresh()
+        assertEquals(true, viewModel.content().outOfDate)
+
+        // Trying again keeps the list on screen rather than going back to Loading.
+        viewModel.retry()
+        assertEquals(false, viewModel.content().outOfDate)
+        repository.finishRefresh(listOf(testPod(startsAt = minutesFromNow(30))))
+        assertEquals(false, viewModel.content().outOfDate)
+    }
+
+    @Test
     fun groupsPodsIntoSectionsInStartOrder() = runTest {
         val viewModel = DiscoverViewModel(repository, auth, clock)
 

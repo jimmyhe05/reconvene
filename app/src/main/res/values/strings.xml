@@ -26,6 +26,7 @@
     <string name="discover_no_matches_title">No pods match</string>
     <string name="discover_no_matches_body">Try another word, or clear the filters.</string>
     <string name="action_clear_filters">Clear search and filters</string>
+    <string name="discover_out_of_date">Couldn\'t update the list, so these are the pods saved on this phone. They may be out of date.</string>
     <string name="discover_no_mine_title">No pods yet</string>
     <string name="discover_no_mine_body">You haven\'t joined or hosted any pods yet.</string>
     <string name="action_show_all_pods">Show all pods</string>

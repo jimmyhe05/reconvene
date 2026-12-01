@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +46,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -298,6 +300,9 @@ private fun PodList(uiState: DiscoverUiState, actions: PodListActions, search: T
                 )
             }
             is DiscoverUiState.Content -> {
+                if (uiState.outOfDate) {
+                    item(key = "out-of-date") { OutOfDateNotice(actions.onRetry) }
+                }
                 item(key = "search") { SearchField(search) }
                 item(key = "filters") {
                     Box(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
@@ -348,6 +353,33 @@ private fun PodList(uiState: DiscoverUiState, actions: PodListActions, search: T
                 }
             }
         }
+    }
+}
+
+// Shown when the server couldn't be reached but pods saved on the phone can still be listed.
+@Composable
+private fun OutOfDateNotice(onRetry: () -> Unit) {
+    val colors = ReconveneTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
+            .padding(start = 12.dp, end = 4.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(18.dp))
+        Text(
+            text = stringResource(R.string.discover_out_of_date),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkMuted,
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 10.dp),
+        )
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
     }
 }
 

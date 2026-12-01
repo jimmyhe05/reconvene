@@ -67,7 +67,8 @@ class DiscoverViewModel(
         }
     }
 
-    fun retry() = loadPods()
+    // Keeps the saved pods on screen while it tries again, instead of going back to Loading.
+    fun retry() = loadPods(keepList = true)
 
     // Takes a change to the current filter, not a whole new one, so typing and tapping a chip
     // can't overwrite each other with an out-of-date copy.
@@ -130,14 +131,14 @@ class DiscoverViewModel(
         }
     }
 
-    private fun loadPods() {
+    private fun loadPods(keepList: Boolean = false) {
         loadJob?.cancel()
         val user = viewer
         if (user == null) {
             _uiState.value = DiscoverUiState.SignedOut
             return
         }
-        _uiState.value = DiscoverUiState.Loading
+        if (!keepList || _uiState.value !is DiscoverUiState.Content) _uiState.value = DiscoverUiState.Loading
         loadJob = viewModelScope.launch {
             val refresh = MutableStateFlow(RefreshStatus.RUNNING)
             launch {
@@ -192,6 +193,7 @@ class DiscoverViewModel(
                         Located.Finding -> Nearby.LOCATING
                         is Located.At -> Nearby.ON
                     },
+                    outOfDate = refresh == RefreshStatus.FAILED,
                 )
             }
             refresh == RefreshStatus.RUNNING -> DiscoverUiState.Loading

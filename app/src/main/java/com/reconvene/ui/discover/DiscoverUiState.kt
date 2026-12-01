@@ -27,6 +27,8 @@ sealed interface DiscoverUiState {
         // don't know the location of have no entry.
         val walkMinutes: Map<String, Int> = emptyMap(),
         val nearby: Nearby = Nearby.OFF,
+        // The server couldn't be reached, so these are the pods saved on the phone.
+        val outOfDate: Boolean = false,
     ) : DiscoverUiState {
         val podCount: Int
             get() = sections.sumOf { it.pods.size }
