@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -213,5 +214,25 @@ class GroupScreenTest {
         composeRule.onNodeWithText(string(R.string.group_disband_confirm)).performClick()
 
         composeRule.waitUntil(5_000) { wentBack }
+    }
+
+    // As when the phone rotates: the screen is rebuilt from saved state, and the view model stays.
+    @Test
+    fun theTabADraftAndAnOpenDialogSurviveRotation() {
+        val viewModel = GroupViewModel("g1", repository, pods, UnavailableAuthRepository, clock)
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { ReconveneTheme { GroupScreen(onBack = {}, viewModel = viewModel) } }
+        waitForText("Start with problems 3 and 4.")
+        composeRule.onNode(hasSetTextAction()).performTextInput("Running 5 min late")
+        composeRule.onNodeWithText(string(R.string.group_tab_members)).performClick()
+        composeRule.onNodeWithText(string(R.string.group_leave)).performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText(context.getString(R.string.group_leave_title, "Algorithms study group")).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+        composeRule.onNodeWithText(string(R.string.group_leave)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.group_tab_chat)).performClick()
+        composeRule.onNodeWithText("Running 5 min late").assertIsDisplayed()
     }
 }
