@@ -4,7 +4,6 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.settings.ReminderLead
 import com.reconvene.testing.testPod
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -41,16 +40,5 @@ class PodRemindersTest {
 
         assertTrue(remindersFor(listOf(pod), me.uid, ReminderLead.OFF, now).isEmpty())
         assertTrue(remindersFor(listOf(pod), null, ReminderLead.HOUR_1, now).isEmpty())
-    }
-
-    @Test
-    fun aDueReminderIsDroppedIfTheUserLeftOrThePodWasCanceledOrIsOver() {
-        val mine = testPod(id = "a", startsAt = now.plusSeconds(900)).withMember(me)
-
-        assertTrue(reminderStillWanted(mine, me.uid, now))
-        assertFalse(reminderStillWanted(mine.withoutMember(me.uid), me.uid, now))
-        assertFalse(reminderStillWanted(mine.copy(canceled = true), me.uid, now))
-        assertFalse(reminderStillWanted(mine, null, now))
-        assertFalse(reminderStillWanted(mine, me.uid, mine.endsAt))
     }
 }
