@@ -52,6 +52,10 @@
         <item quantity="one">Starts in %1$d min · %2$s</item>
         <item quantity="other">Starts in %1$d min · %2$s</item>
     </plurals>
+    <plurals name="pod_time_starts_in_until">
+        <item quantity="one">Starts in %1$d min · %2$s to %3$s</item>
+        <item quantity="other">Starts in %1$d min · %2$s to %3$s</item>
+    </plurals>
     <string name="pod_time_range">%1$s, %2$s to %3$s</string>
     <string name="pod_place">%1$s, %2$s</string>
     <string name="pod_place_walk">%1$s ·\u00A0%2$d\u00A0min\u00A0walk</string>

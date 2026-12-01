@@ -25,8 +25,9 @@ fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
     else -> shortDay.format(date)
 }
 
+// withEnd adds the end time to "Starts in". A card leaves it out, since its time column shows it.
 @Composable
-fun podTimeText(pod: Pod, now: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+fun podTimeText(pod: Pod, now: Instant, zone: ZoneId = ZoneId.systemDefault(), withEnd: Boolean = false): String {
     val untilStart = Duration.between(now, pod.startsAt)
     return when {
         pod.timing(now) == PodTiming.ONGOING ->
@@ -34,7 +35,13 @@ fun podTimeText(pod: Pod, now: Instant, zone: ZoneId = ZoneId.systemDefault()): 
         // The countdown says how soon, the clock time is what people plan around.
         untilStart < soonWindow -> {
             val minutes = untilStart.toMinutes().coerceAtLeast(1).toInt()
-            pluralStringResource(R.plurals.pod_time_starts_in, minutes, minutes, shortTime.format(pod.startsAt.atZone(zone)))
+            val start = shortTime.format(pod.startsAt.atZone(zone))
+            if (withEnd) {
+                val end = shortTime.format(pod.endsAt.atZone(zone))
+                pluralStringResource(R.plurals.pod_time_starts_in_until, minutes, minutes, start, end)
+            } else {
+                pluralStringResource(R.plurals.pod_time_starts_in, minutes, minutes, start)
+            }
         }
         else -> stringResource(
             R.string.pod_time_range,

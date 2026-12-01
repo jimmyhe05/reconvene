@@ -235,7 +235,7 @@ private fun PodDetails(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Detail(stringResource(R.string.pod_detail_when), podTimeText(pod, uiState.now))
+                Detail(stringResource(R.string.pod_detail_when), podTimeText(pod, uiState.now, withEnd = true))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val place = stringResource(R.string.pod_place, pod.building, pod.meetingPoint)
                     Detail(
