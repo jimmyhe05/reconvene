@@ -1,9 +1,12 @@
 package com.reconvene.ui.create
 
+import com.reconvene.data.location.buildingLocations
+import com.reconvene.data.location.metersTo
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -248,6 +251,17 @@ class CreatePodFormTest {
         assertEquals(suggestedBuildings.toSet(), suggestedMeetingPoints.keys)
         suggestedMeetingPoints.values.flatten().forEach { spot ->
             assertTrue(spot, spot.length in MEETING_POINT_MIN..MEETING_POINT_MAX)
+        }
+    }
+
+    // Every suggested building gets a walking time and a map pin, and none is off campus by a typo.
+    @Test
+    fun everySuggestedBuildingHasALocationOnCampus() {
+        val mugar = buildingLocations.getValue("Mugar Library")
+        suggestedBuildings.forEach { building ->
+            val location = buildingLocations[building]
+            assertNotNull(building, location)
+            assertTrue(building, mugar.metersTo(location!!) < 2_000)
         }
     }
 

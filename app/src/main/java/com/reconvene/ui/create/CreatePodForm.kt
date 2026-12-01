@@ -36,6 +36,10 @@ val suggestedBuildings = listOf(
     "Science & Engineering Library",
     "CAS",
     "Kilachand Center",
+    "Pappas Law Library",
+    "COM",
+    "Kenmore Classroom Building",
+    "Sargent College",
 )
 
 // Common public spots in each suggested building, offered as one-tap meeting points.
@@ -48,6 +52,10 @@ val suggestedMeetingPoints: Map<String, List<String>> = mapOf(
     "Science & Engineering Library" to listOf("1st floor group tables", "2nd floor quiet area"),
     "CAS" to listOf("Main lobby, Comm Ave entrance", "Basement study tables"),
     "Kilachand Center" to listOf("Ground floor lobby", "Lower level study area"),
+    "Pappas Law Library" to listOf("Main lobby"),
+    "COM" to listOf("Main lobby"),
+    "Kenmore Classroom Building" to listOf("Main lobby"),
+    "Sargent College" to listOf("Main lobby"),
 )
 
 data class CreatePodForm(
