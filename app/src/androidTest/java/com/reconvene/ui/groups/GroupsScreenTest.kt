@@ -4,20 +4,25 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.reconvene.R
+import com.reconvene.data.auth.LOCAL_USER
 import com.reconvene.data.auth.UnavailableAuthRepository
 import com.reconvene.data.local.ReconveneDatabase
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
+import com.reconvene.data.remote.FakePodRemoteDataSource
+import com.reconvene.data.remote.sampleGroups
+import com.reconvene.data.remote.samplePods
 import com.reconvene.data.repository.OfflineFirstGroupRepository
+import com.reconvene.data.repository.OfflineFirstPodRepository
 import com.reconvene.ui.theme.ReconveneTheme
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -25,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Clock
+import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -57,7 +63,8 @@ class GroupsScreenTest {
             remote = FakeGroupRemoteDataSource(clock, delayMillis = 0),
             clock = clock,
         )
-        val viewModel = GroupsViewModel(repository, UnavailableAuthRepository)
+        val pods = OfflineFirstPodRepository(database.podDao(), FakePodRemoteDataSource(clock), clock)
+        val viewModel = GroupsViewModel(repository, UnavailableAuthRepository, pods, clock)
         composeRule.setContent {
             ReconveneTheme {
                 GroupsScreen(onSignIn = {}, onOpenGroup = {}, viewModel = viewModel)
@@ -95,5 +102,37 @@ class GroupsScreenTest {
         composeRule.onNodeWithText(context.getString(R.string.action_sign_in)).performClick()
 
         assertTrue(signInTapped)
+    }
+
+    // A group's card leads with who's in it and what's next.
+    @Test
+    fun aGroupCardShowsWhoIsInItAndWhatsNext() {
+        val groups = sampleGroups(clock)
+        val scheduled = samplePods(clock).first().copy(
+            groupId = "g3",
+            building = "GSU",
+            startsAt = clock.instant().plus(Duration.ofHours(25)),
+            endsAt = clock.instant().plus(Duration.ofHours(26)),
+        )
+        composeRule.setContent {
+            ReconveneTheme {
+                GroupsContent(
+                    GroupsUiState.Content(
+                        invites = emptyList(),
+                        groups = groups.filter { it.isMember(LOCAL_USER.uid) },
+                        viewerUid = LOCAL_USER.uid,
+                        now = clock.instant(),
+                        sessions = listOf(scheduled),
+                    ),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("You, Maya, Jordan, Sam").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.groups_needs_answer)).assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("You, Noah, Priya"))
+        // Android puts a narrow space before AM, so the time is matched in parts.
+        composeRule.onNode(hasText("NEXT") and hasText("Tomorrow, 11:00", substring = true) and hasText("· GSU", substring = true))
+            .assertIsDisplayed()
     }
 }

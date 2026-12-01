@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -29,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -46,8 +49,11 @@ import com.reconvene.data.model.Group
 import com.reconvene.data.model.SEMESTER_END
 import com.reconvene.data.remote.sampleGroups
 import com.reconvene.ui.components.EmptyState
+import com.reconvene.ui.components.Initials
 import com.reconvene.ui.components.Tag
+import com.reconvene.ui.discover.dayLabel
 import com.reconvene.ui.theme.ReconveneTheme
+import com.reconvene.ui.theme.TimeStyles
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -161,7 +167,9 @@ fun GroupsContent(
                         items(uiState.groups, key = { "group-${it.id}" }) { group ->
                             GroupCard(
                                 group = group,
-                                isHost = group.hostUid == uiState.viewerUid,
+                                viewerUid = uiState.viewerUid,
+                                next = group.next(uiState.sessions, uiState.viewerUid, uiState.now),
+                                now = uiState.now,
                                 onOpen = { onOpenGroup(group.id) },
                             )
                         }
@@ -237,9 +245,10 @@ private fun InviteCard(group: Group, isBusy: Boolean, onAccept: () -> Unit, onDe
     }
 }
 
+// A group leads with who's in it and what's next, where a pod's row leads with when and where.
 // Tapping anywhere on the card opens the group. Invites can't be opened until they're accepted.
 @Composable
-private fun GroupCard(group: Group, isHost: Boolean, onOpen: () -> Unit) {
+private fun GroupCard(group: Group, viewerUid: String, next: GroupNext, now: Instant, onOpen: () -> Unit) {
     val openLabel = stringResource(R.string.group_open)
     GroupSurface(
         Modifier
@@ -247,18 +256,90 @@ private fun GroupCard(group: Group, isHost: Boolean, onOpen: () -> Unit) {
             .clickable(onClickLabel = openLabel, onClick = onOpen)
             .semantics(mergeDescendants = true) {},
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 group.course?.let { Tag(it) }
                 Text(group.name, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = memberCount(group),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ReconveneTheme.colors.inkMuted,
-                )
             }
-            if (isHost) Tag(stringResource(R.string.groups_host), accent = true)
+            if (group.hostUid == viewerUid) Tag(stringResource(R.string.groups_host), accent = true)
         }
+        Who(group, viewerUid)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        NextSession(next, now)
+    }
+}
+
+// Up to four faces, the host first, then the names: "You, Maya, Jordan and 1 more".
+@Composable
+private fun Who(group: Group, viewerUid: String) {
+    val others = group.members.filterNot { member -> member.uid == viewerUid }
+    val shown = others.take(WHO_NAMES).joinToString(", ") { member -> member.name }
+    val extra = others.size - WHO_NAMES
+    val names = when {
+        others.isEmpty() -> stringResource(R.string.groups_who_just_you)
+        extra > 0 -> stringResource(R.string.groups_who_with_you, pluralStringResource(R.plurals.groups_who_more, extra, shown, extra))
+        else -> stringResource(R.string.groups_who_with_you, shown)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Overlapping, like a stack of name tags.
+        Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+            group.members.take(WHO_FACES).forEach { member -> Initials(member.name, size = 28.dp) }
+        }
+        Text(names, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    }
+}
+
+// "NEXT  Tomorrow, 4:00 PM · CDS", then a proposal still open for answers, or a note that there's none.
+@Composable
+private fun NextSession(next: GroupNext, now: Instant, zone: ZoneId = ZoneId.systemDefault()) {
+    val today = now.atZone(zone).toLocalDate()
+    @Composable
+    fun whenText(startsAt: Instant): String {
+        val start = startsAt.atZone(zone)
+        return stringResource(R.string.groups_next_when, dayLabel(start.toLocalDate(), today), shortTime.format(start))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        next.scheduled?.let { pod ->
+            NextLine(
+                label = stringResource(R.string.groups_next_label),
+                text = stringResource(R.string.groups_next_line, whenText(pod.startsAt), pod.building),
+            )
+        }
+        next.proposal?.let { proposal ->
+            NextLine(
+                label = stringResource(R.string.groups_proposed_label),
+                text = stringResource(
+                    R.string.groups_next_line,
+                    whenText(proposal.startsAt),
+                    pluralStringResource(R.plurals.group_plan_can_come, next.canCome, next.canCome),
+                ),
+                tag = if (next.needsYourAnswer) stringResource(R.string.groups_needs_answer) else null,
+            )
+        }
+        if (next.scheduled == null && next.proposal == null) {
+            Text(
+                text = stringResource(R.string.groups_next_none),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ReconveneTheme.colors.inkMuted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NextLine(label: String, text: String, tag: String? = null) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label.uppercase(LocalConfiguration.current.locales[0]),
+            style = TimeStyles.meta,
+            color = ReconveneTheme.colors.inkMuted,
+        )
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+        tag?.let { Tag(it, accent = true) }
     }
 }
 
@@ -298,6 +379,11 @@ private fun MutedNote(text: String) {
     )
 }
 
+private const val WHO_NAMES = 3
+private const val WHO_FACES = 4
+
+private val shortTime: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+
 private val previewClock = Clock.fixed(Instant.parse("2026-11-17T15:00:00Z"), ZoneId.of("America/New_York"))
 
 private class GroupsPreviewStates : PreviewParameterProvider<GroupsUiState> {
@@ -307,6 +393,7 @@ private class GroupsPreviewStates : PreviewParameterProvider<GroupsUiState> {
             invites = groups.filter { it.isInvited(LOCAL_USER.uid) },
             groups = groups.filter { it.isMember(LOCAL_USER.uid) },
             viewerUid = LOCAL_USER.uid,
+            now = previewClock.instant(),
         ),
         GroupsUiState.Empty,
         GroupsUiState.SignedOut,

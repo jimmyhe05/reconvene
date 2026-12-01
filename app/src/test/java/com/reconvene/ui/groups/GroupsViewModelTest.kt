@@ -6,8 +6,10 @@ import com.reconvene.data.model.Group
 import com.reconvene.data.model.GroupActionException
 import com.reconvene.data.model.GroupProblem
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
+import com.reconvene.data.remote.FakePodRemoteDataSource
 import com.reconvene.data.remote.GroupRemoteDataSource
 import com.reconvene.data.repository.OfflineFirstGroupRepository
+import com.reconvene.data.repository.OfflineFirstPodRepository
 import com.reconvene.testing.FakeGroupDao
 import com.reconvene.testing.FakeMessageDao
 import com.reconvene.testing.GroupTestPodDao
@@ -46,7 +48,8 @@ class GroupsViewModelTest {
         OfflineFirstGroupRepository(FakeGroupDao(messageDao), messageDao, GroupTestPodDao(), remote, clock) { "new" }
 
     // The sample groups are built around LOCAL_USER: in g1 and g3, invited to g2.
-    private fun viewModel(user: SignedInUser? = LOCAL_USER) = GroupsViewModel(repository, TestAuthRepository(user))
+    private fun viewModel(user: SignedInUser? = LOCAL_USER) =
+        GroupsViewModel(repository, TestAuthRepository(user), OfflineFirstPodRepository(GroupTestPodDao(), FakePodRemoteDataSource(clock), clock), clock)
 
     // uiState only updates while something collects it, as the screen does.
     private fun TestScope.watch(viewModel: GroupsViewModel) {
