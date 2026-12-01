@@ -13,8 +13,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,6 +38,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,19 +53,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -82,6 +96,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 
 private val shortTime: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 
@@ -662,37 +677,78 @@ private fun TimeDialog(
     }
 }
 
-// Common sizes as one tap, and a stepper for any exact size from CAPACITY_MIN to CAPACITY_MAX.
-// The stepper alone would take 48 taps to reach 50, and a slider is hard to stop on an exact number.
+// The slider for a quick rough size, and minus, plus or a typed number for an exact one. All three
+// set the same size, from CAPACITY_MIN to CAPACITY_MAX.
 @Composable
 private fun CapacityPicker(capacity: Int, onChange: (Int) -> Unit) {
+    val people = pluralStringResource(R.plurals.create_people, capacity, capacity)
+    val colors = ReconveneTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChoiceRow(
-            options = CAPACITY_CHOICES,
-            selected = capacity,
-            label = { it.toString() },
-            // Tapping the chosen size again keeps it; there is always a size.
-            onSelect = { size -> size?.let(onChange) },
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedIconButton(onClick = { onChange(capacity - 1) }, enabled = capacity > CAPACITY_MIN) {
+                Icon(painterResource(R.drawable.ic_minus), contentDescription = stringResource(R.string.create_fewer_people))
+            }
+            CapacityField(capacity = capacity, onChange = onChange)
+            OutlinedIconButton(onClick = { onChange(capacity + 1) }, enabled = capacity < CAPACITY_MAX) {
+                Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.create_more_people))
+            }
+        }
+        Slider(
+            value = capacity.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            valueRange = CAPACITY_MIN.toFloat()..CAPACITY_MAX.toFloat(),
+            // One stop per size, so TalkBack moves one person at a time. The 47 tick dots would
+            // crowd the track, so they're hidden.
+            steps = CAPACITY_MAX - CAPACITY_MIN - 1,
+            colors = SliderDefaults.colors(
+                thumbColor = colors.ink,
+                activeTrackColor = colors.ink,
+                inactiveTrackColor = colors.outlineStrong,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
+            modifier = Modifier.semantics { stateDescription = people },
         )
-        CapacityStepper(capacity = capacity, onChange = onChange)
     }
 }
 
+// Digits only, and nothing over CAPACITY_MAX gets in. A number below CAPACITY_MIN, like the 1 on
+// the way to 12, waits until it's valid, and leaving the field puts the size back.
 @Composable
-private fun CapacityStepper(capacity: Int, onChange: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        OutlinedIconButton(onClick = { onChange(capacity - 1) }, enabled = capacity > CAPACITY_MIN) {
-            Icon(painterResource(R.drawable.ic_minus), contentDescription = stringResource(R.string.create_fewer_people))
-        }
-        Text(
-            text = pluralStringResource(R.plurals.create_people, capacity, capacity),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        OutlinedIconButton(onClick = { onChange(capacity + 1) }, enabled = capacity < CAPACITY_MAX) {
-            Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.create_more_people))
+private fun CapacityField(capacity: Int, onChange: (Int) -> Unit) {
+    val text = rememberTextFieldState(capacity.toString())
+    // The collector below runs for as long as the field is shown, so it needs the newest onChange,
+    // which carries the newest form.
+    val latestOnChange by rememberUpdatedState(onChange)
+    LaunchedEffect(text) {
+        snapshotFlow { text.text.toString().toIntOrNull() }.collect { typed ->
+            if (typed != null && typed in CAPACITY_MIN..CAPACITY_MAX) latestOnChange(typed)
         }
     }
+    // The slider or the buttons changed the size, so show it here too.
+    LaunchedEffect(capacity) {
+        if (text.text.toString().toIntOrNull() != capacity) text.setTextAndPlaceCursorAtEnd(capacity.toString())
+    }
+    val label = stringResource(R.string.create_group_size)
+    OutlinedTextField(
+        state = text,
+        inputTransformation = {
+            val typed = asCharSequence()
+            if (!typed.all { it.isDigit() } || (typed.toString().toIntOrNull() ?: 0) > CAPACITY_MAX) revertAllChanges()
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier
+            .width(80.dp)
+            .onFocusChanged { focus ->
+                if (!focus.isFocused && text.text.toString().toIntOrNull() != capacity) {
+                    text.setTextAndPlaceCursorAtEnd(capacity.toString())
+                }
+            }
+            .semantics { contentDescription = label },
+    )
 }
 
 @Composable
