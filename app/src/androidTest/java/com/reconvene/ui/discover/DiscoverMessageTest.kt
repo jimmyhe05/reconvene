@@ -42,4 +42,46 @@ class DiscoverMessageTest {
         composeRule.waitForIdle()
         assertTrue(openedSettings)
     }
+
+    @Test
+    fun anOutOfDateListSaysSoAndOffersToTryAgain() {
+        var retried = false
+        composeRule.setContent {
+            ReconveneTheme {
+                DiscoverContent(
+                    uiState = DiscoverUiState.Content(
+                        sections = emptyList(),
+                        now = Instant.parse("2026-11-24T23:00:00Z"),
+                        outOfDate = true,
+                    ),
+                    actions = PodListActions(onRetry = { retried = true }),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.discover_out_of_date)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.action_retry)).performClick()
+
+        assertTrue(retried)
+    }
+
+    @Test
+    fun noLocationFixOffersToTryAgain() {
+        var triedAgain = false
+        composeRule.setContent {
+            ReconveneTheme {
+                DiscoverContent(
+                    uiState = DiscoverUiState.Content(sections = emptyList(), now = Instant.parse("2026-11-24T23:00:00Z")),
+                    actions = PodListActions(onNearestFirst = { triedAgain = true }),
+                    message = PodMessage.LOCATION_UNAVAILABLE,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.nearby_unavailable)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.action_retry)).performClick()
+
+        composeRule.waitForIdle()
+        assertTrue(triedAgain)
+    }
 }

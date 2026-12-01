@@ -2,6 +2,10 @@ package com.reconvene.ui.create
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -13,7 +17,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,13 +29,6 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.repository.PodRepository
 import com.reconvene.ui.theme.ReconveneTheme
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -37,6 +36,13 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CreatePodScreenTest {
@@ -76,6 +82,57 @@ class CreatePodScreenTest {
         assertEquals("Algorithms exam review", pod.title)
         assertEquals("Mugar Library", pod.building)
         assertEquals("You", pod.hostName)
+    }
+
+    @Test
+    fun backAsksBeforeDiscardingAHalfFilledForm() {
+        var wentBack = false
+        composeRule.setContent {
+            ReconveneTheme {
+                CreatePodScreen(onBack = { wentBack = true }, onCreated = {}, viewModel = viewModel)
+            }
+        }
+        val back = composeRule.onNodeWithContentDescription(string(R.string.action_back))
+
+        composeRule.onNodeWithText(string(R.string.create_topic)).performScrollTo().performTextInput("Algorithms exam review")
+        back.performClick()
+        composeRule.onNodeWithText(string(R.string.create_discard_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.create_keep_editing)).performClick()
+        assertEquals(false, wentBack)
+        assertEquals("Algorithms exam review", viewModel.uiState.value.form.title)
+
+        back.performClick()
+        composeRule.onNodeWithText(string(R.string.create_discard)).performClick()
+        assertTrue(wentBack)
+    }
+
+    // The clock is fixed at 2 PM, so Now starts the pod at 2 PM.
+    @Test
+    fun nowStartsThePodAtTheCurrentMinute() {
+        composeRule.setContent {
+            ReconveneTheme {
+                CreatePodScreen(onBack = {}, onCreated = {}, viewModel = viewModel)
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.create_start_now)).performScrollTo().performClick()
+
+        assertEquals(LocalTime.of(14, 0), viewModel.uiState.value.form.startTime)
+    }
+
+    @Test
+    fun backOnAnEmptyFormLeavesWithoutAsking() {
+        var wentBack = false
+        composeRule.setContent {
+            ReconveneTheme {
+                CreatePodScreen(onBack = { wentBack = true }, onCreated = {}, viewModel = viewModel)
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        assertTrue(wentBack)
+        composeRule.onNodeWithText(string(R.string.create_discard_title)).assertDoesNotExist()
     }
 
     @Test
@@ -119,6 +176,28 @@ class CreatePodScreenTest {
         val pod = repository.created.single()
         assertEquals(ZonedDateTime.of(2026, 11, 10, 15, 0, 0, 0, zone).toInstant(), pod.startsAt)
         assertEquals(ZonedDateTime.of(2026, 11, 10, 17, 0, 0, 0, zone).toInstant(), pod.endsAt)
+    }
+
+    // The new form runs 2:30 to 4:00 PM. An end that matches no length chip shows on Ends at.
+    @Test
+    fun anEndTimeThatIsNoLengthChipShowsOnEndsAt() {
+        composeRule.setContent {
+            ReconveneTheme {
+                CreatePodScreen(onBack = {}, onCreated = {}, viewModel = viewModel)
+            }
+        }
+        val endsAt = composeRule.onNodeWithText(string(R.string.create_ends_at))
+        endsAt.performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.create_end_time)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        composeRule.runOnIdle {
+            viewModel.updateForm(viewModel.uiState.value.form.copy(endTime = LocalTime.of(15, 15)))
+        }
+        val quarterPastThree = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(LocalTime.of(15, 15))
+
+        composeRule.onNodeWithText(string(R.string.create_ends_at_time, quarterPastThree)).performScrollTo().assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(null, viewModel.uiState.value.errors.time) }
     }
 
     @Test
@@ -190,24 +269,34 @@ class CreatePodScreenTest {
     }
 
     @Test
-    fun sizeChipsAndTheStepperReachAnyGroupSizeUpTo50() {
+    fun groupSizeCanBeTypedSteppedOrSlidUpTo50() {
         composeRule.setContent {
             ReconveneTheme {
                 CreatePodScreen(onBack = {}, onCreated = {}, viewModel = viewModel)
             }
         }
-        val resources = ApplicationProvider.getApplicationContext<Context>().resources
-        val more = string(R.string.create_more_people)
+        val field = composeRule.onNodeWithContentDescription(string(R.string.create_group_size))
+        fun size() = composeRule.runOnIdle { viewModel.uiState.value.form.capacity }
 
-        composeRule.onNodeWithText("50").performScrollTo().performClick()
-        composeRule.onNodeWithText(resources.getQuantityString(R.plurals.create_people, 50, 50))
+        field.performScrollTo().performTextReplacement("12")
+        assertEquals(12, size())
+
+        // Over 50 is refused, so the field keeps 12.
+        field.performTextReplacement("75")
+        field.assert(hasText("12"))
+        assertEquals(12, size())
+
+        field.performTextReplacement("50")
+        composeRule.onNodeWithContentDescription(string(R.string.create_more_people)).assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(string(R.string.create_fewer_people)).performClick()
+        assertEquals(49, size())
+        field.assert(hasText("49"))
+
+        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
             .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(more).assertIsNotEnabled()
-
-        composeRule.onNodeWithText("20").performScrollTo().performClick()
-        composeRule.onNodeWithContentDescription(more).performScrollTo().performClick()
-        assertEquals(21, viewModel.uiState.value.form.capacity)
+            .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> setProgress(30f) }
+        assertEquals(30, size())
+        field.assert(hasText("30"))
     }
 }
 

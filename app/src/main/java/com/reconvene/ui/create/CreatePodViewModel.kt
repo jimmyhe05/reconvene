@@ -36,6 +36,8 @@ data class CreatePodUiState(
     val preview: Pod,
     // Quick start times for the form's day. They depend on the current time, so they live here, not in the screen.
     val startSlots: List<LocalTime> = emptyList(),
+    // The current minute when the form's day is today, offered as Now before the quick start times.
+    val startNow: LocalTime? = null,
     val errors: FormErrors = FormErrors(),
     val isSaving: Boolean = false,
     val saveFailed: Boolean = false,
@@ -64,6 +66,7 @@ class CreatePodViewModel(
                 now = now.toInstant(),
                 preview = form.toPreviewPod(clock.zone),
                 startSlots = startSlots(form.day, now),
+                startNow = startNow(form.day, now),
             )
         }
     )
@@ -87,6 +90,7 @@ class CreatePodViewModel(
                 now = now.toInstant(),
                 preview = form.toPreviewPod(clock.zone),
                 startSlots = startSlots(form.day, now),
+                startNow = startNow(form.day, now),
                 errors = when {
                     submitted -> errors
                     timeChanged -> FormErrors(time = errors.time)
@@ -96,11 +100,22 @@ class CreatePodViewModel(
         }
     }
 
+    // Now reads the clock when it's tapped, since the form may have sat open for a while.
+    fun startAtNow() {
+        val form = _uiState.value.form
+        startNow(form.day, ZonedDateTime.now(clock))?.let { updateForm(form.withStartTime(it)) }
+    }
+
     // Called when the screen comes back, since the day, the time and the quick start times go stale.
     fun refreshToday() {
         val now = ZonedDateTime.now(clock)
         _uiState.update {
-            it.copy(today = now.toLocalDate(), now = now.toInstant(), startSlots = startSlots(it.form.day, now))
+            it.copy(
+                today = now.toLocalDate(),
+                now = now.toInstant(),
+                startSlots = startSlots(it.form.day, now),
+                startNow = startNow(it.form.day, now),
+            )
         }
     }
 

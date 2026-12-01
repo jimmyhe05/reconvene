@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -39,12 +40,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reconvene.R
@@ -101,7 +103,16 @@ fun DiscoverScreen(
     // Location is asked for here, the moment someone taps Nearest first, never at startup.
     val context = LocalContext.current
     val askForLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        if (grants.values.any { it }) viewModel.findNearby() else viewModel.locationDenied()
+        if (grants.values.any { it }) {
+            viewModel.findNearby(precise = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true)
+        } else {
+            viewModel.locationDenied()
+        }
+    }
+    // Coming back from Settings with location, or Precise location, now allowed.
+    LifecycleResumeEffect(Unit) {
+        if (hasLocationPermission(context)) viewModel.locationAllowed(precise = hasPreciseLocation(context))
+        onPauseOrDispose {}
     }
     val nearby = (uiState as? DiscoverUiState.Content)?.nearby ?: Nearby.OFF
     DiscoverContent(
@@ -113,6 +124,7 @@ fun DiscoverScreen(
             onOpenPod = { podId -> onOpenPod(podId, (uiState as? DiscoverUiState.Content)?.walkMinutes?.get(podId)) },
             onJoin = viewModel::join,
             onLeave = viewModel::leave,
+            onUndoLeave = viewModel::undoLeave,
             onCancel = viewModel::cancel,
             onFilterChange = viewModel::updateFilter,
             onClearFilter = viewModel::clearFilter,
@@ -125,7 +137,7 @@ fun DiscoverScreen(
             onNearestFirst = {
                 when {
                     nearby != Nearby.OFF -> viewModel.stopNearby()
-                    hasLocationPermission(context) -> viewModel.findNearby()
+                    hasLocationPermission(context) -> viewModel.findNearby(precise = hasPreciseLocation(context))
                     else -> askForLocation.launch(LOCATION_PERMISSIONS)
                 }
             },
@@ -144,6 +156,7 @@ data class PodListActions(
     val onOpenPod: (podId: String) -> Unit = {},
     val onJoin: (podId: String) -> Unit = {},
     val onLeave: (podId: String) -> Unit = {},
+    val onUndoLeave: () -> Unit = {},
     val onCancel: (podId: String) -> Unit = {},
     val onFilterChange: (change: (PodFilter) -> PodFilter) -> Unit = {},
     val onClearFilter: () -> Unit = {},
@@ -159,6 +172,10 @@ private fun hasLocationPermission(context: Context): Boolean = LOCATION_PERMISSI
     ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
 }
 
+// Fine means Precise location; with only coarse, Android gives an approximate one.
+private fun hasPreciseLocation(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
 @Composable
 fun DiscoverContent(
     uiState: DiscoverUiState,
@@ -172,17 +189,21 @@ fun DiscoverContent(
     val messageText = message?.let { stringResource(it.textRes) }
     val actionText = message?.actionRes?.let { stringResource(it) }
     LaunchedEffect(message) {
-        if (messageText != null) {
-            // A message with a button stays until it's used or dismissed, so there's time to tap it.
+        if (message != null && messageText != null) {
             val result = snackbarHostState.showSnackbar(
                 message = messageText,
                 actionLabel = actionText,
                 withDismissAction = actionText != null,
-                duration = if (actionText != null) SnackbarDuration.Indefinite else SnackbarDuration.Short,
+                duration = message.duration,
             )
             onMessageShown()
-            if (result == SnackbarResult.ActionPerformed && message == PodMessage.LOCATION_DENIED) {
-                actions.onOpenAppSettings()
+            if (result == SnackbarResult.ActionPerformed) {
+                when (message) {
+                    PodMessage.LOCATION_DENIED, PodMessage.LOCATION_APPROXIMATE -> actions.onOpenAppSettings()
+                    PodMessage.LOCATION_UNAVAILABLE -> actions.onNearestFirst()
+                    PodMessage.LEFT -> actions.onUndoLeave()
+                    else -> Unit
+                }
             }
         }
     }
@@ -280,6 +301,9 @@ private fun PodList(uiState: DiscoverUiState, actions: PodListActions, search: T
                 )
             }
             is DiscoverUiState.Content -> {
+                if (uiState.outOfDate) {
+                    item(key = "out-of-date") { OutOfDateNotice(actions.onRetry) }
+                }
                 item(key = "search") { SearchField(search) }
                 item(key = "filters") {
                     Box(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
@@ -290,11 +314,13 @@ private fun PodList(uiState: DiscoverUiState, actions: PodListActions, search: T
                     item(key = "match-count") { MatchCount(uiState.podCount) }
                 }
                 if (uiState.podCount == 0) {
+                    // With only My pods on, nothing matching means they haven't joined any yet.
+                    val onlyMine = uiState.filter == PodFilter(mine = true)
                     item(key = "no-matches") {
                         EmptyState(
                             icon = R.drawable.ic_search,
-                            title = stringResource(R.string.discover_no_matches_title),
-                            body = stringResource(R.string.discover_no_matches_body),
+                            title = stringResource(if (onlyMine) R.string.discover_no_mine_title else R.string.discover_no_matches_title),
+                            body = stringResource(if (onlyMine) R.string.discover_no_mine_body else R.string.discover_no_matches_body),
                             action = {
                                 OutlinedButton(
                                     shape = MaterialTheme.shapes.small,
@@ -303,7 +329,7 @@ private fun PodList(uiState: DiscoverUiState, actions: PodListActions, search: T
                                         actions.onClearFilter()
                                     },
                                 ) {
-                                    Text(stringResource(R.string.action_clear_filters))
+                                    Text(stringResource(if (onlyMine) R.string.action_show_all_pods else R.string.action_clear_filters))
                                 }
                             },
                         )
@@ -328,6 +354,33 @@ private fun PodList(uiState: DiscoverUiState, actions: PodListActions, search: T
                 }
             }
         }
+    }
+}
+
+// Shown when the server couldn't be reached but pods saved on the phone can still be listed.
+@Composable
+private fun OutOfDateNotice(onRetry: () -> Unit) {
+    val colors = ReconveneTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
+            .padding(start = 12.dp, end = 4.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(18.dp))
+        Text(
+            text = stringResource(R.string.discover_out_of_date),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkMuted,
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 10.dp),
+        )
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
     }
 }
 
@@ -397,17 +450,12 @@ private fun FilterToggle(label: String, selected: Boolean, onClick: () -> Unit) 
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
-        // Selected chips are filled with ink, like the main buttons.
+        // Selected chips are filled with ink, like the main buttons. No checkmark: it widened the
+        // chip and pushed the chips after it onto another row.
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = colors.ink,
             selectedLabelColor = colors.canvas,
-            selectedLeadingIconColor = colors.canvas,
         ),
-        leadingIcon = if (selected) {
-            { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
-        } else {
-            null
-        },
     )
 }
 

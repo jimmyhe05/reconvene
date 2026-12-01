@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -84,6 +85,7 @@ fun PodDetailScreen(
         onRetry = viewModel::retry,
         onJoin = viewModel::join,
         onLeave = viewModel::leave,
+        onUndoLeave = viewModel::undoLeave,
         onCancel = viewModel::cancel,
         onKeep = viewModel::keep,
         onOpenMaps = { pod ->
@@ -109,6 +111,7 @@ fun PodDetailContent(
     onRetry: () -> Unit = {},
     onJoin: () -> Unit = {},
     onLeave: () -> Unit = {},
+    onUndoLeave: () -> Unit = {},
     onCancel: () -> Unit = {},
     onKeep: (name: String) -> Unit = {},
     onOpenMaps: (Pod) -> Unit = {},
@@ -118,10 +121,17 @@ fun PodDetailContent(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val messageText = message?.let { stringResource(it.textRes) }
+    val actionText = message?.actionRes?.let { stringResource(it) }
     LaunchedEffect(message) {
-        if (messageText != null) {
-            snackbarHostState.showSnackbar(messageText)
+        if (message != null && messageText != null) {
+            val result = snackbarHostState.showSnackbar(
+                message = messageText,
+                actionLabel = actionText,
+                withDismissAction = actionText != null,
+                duration = message.duration,
+            )
             onMessageShown()
+            if (result == SnackbarResult.ActionPerformed && message == PodMessage.LEFT) onUndoLeave()
         }
     }
     Column(modifier = modifier.fillMaxSize()) {
@@ -225,7 +235,7 @@ private fun PodDetails(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Detail(stringResource(R.string.pod_detail_when), podTimeText(pod, uiState.now))
+                Detail(stringResource(R.string.pod_detail_when), podTimeText(pod, uiState.now, withEnd = true))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val place = stringResource(R.string.pod_place, pod.building, pod.meetingPoint)
                     Detail(

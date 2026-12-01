@@ -1,5 +1,6 @@
 package com.reconvene.ui.create
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,10 +13,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -31,6 +38,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,19 +53,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -79,6 +96,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 
 private val shortTime: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 
@@ -97,6 +115,7 @@ fun CreatePodScreen(
     CreatePodContent(
         uiState = uiState,
         onFormChange = viewModel::updateForm,
+        onStartNow = viewModel::startAtNow,
         onCreate = viewModel::create,
         onBack = onBack,
         modifier = modifier,
@@ -111,9 +130,23 @@ fun CreatePodContent(
     onCreate: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onStartNow: () -> Unit = {},
 ) {
     val form = uiState.form
     val errors = uiState.errors
+    // Back with something filled in asks first, from the top bar or the system Back gesture.
+    var confirmingDiscard by rememberSaveable { mutableStateOf(false) }
+    val asksBeforeLeaving = form.hasInput && !uiState.isCreated
+    BackHandler(enabled = asksBeforeLeaving) { confirmingDiscard = true }
+    if (confirmingDiscard) {
+        DiscardDialog(
+            onDiscard = {
+                confirmingDiscard = false
+                onBack()
+            },
+            onKeepEditing = { confirmingDiscard = false },
+        )
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -122,7 +155,7 @@ fun CreatePodContent(
         TopAppBar(
             title = { Text(stringResource(R.string.create_title)) },
             navigationIcon = {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = { if (asksBeforeLeaving) confirmingDiscard = true else onBack() }) {
                     Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
                 }
             },
@@ -167,6 +200,8 @@ fun CreatePodContent(
                     form = form,
                     today = uiState.today,
                     startSlots = uiState.startSlots,
+                    startNow = uiState.startNow,
+                    onStartNow = onStartNow,
                     error = errors.time?.message(),
                     onFormChange = onFormChange,
                 )
@@ -474,9 +509,14 @@ internal fun WhenFields(
     startSlots: List<LocalTime>,
     error: String?,
     onFormChange: (CreatePodForm) -> Unit,
+    // Offered as a Now chip before the quick start times. Null leaves it out. Picking it calls
+    // onStartNow, which reads the clock again rather than using this time, which may be old.
+    startNow: LocalTime? = null,
+    onStartNow: () -> Unit = {},
 ) {
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
+    var pickingEnd by rememberSaveable { mutableStateOf(false) }
     val quickDays = quickDays(today)
     val summary = if (form.length > Duration.ZERO) {
         stringResource(
@@ -490,7 +530,10 @@ internal fun WhenFields(
     }
     // A day or start time that isn't one of the quick chips shows on the row's last chip instead.
     val otherDay = if (form.day in quickDays) null else dayLabel(form.day, today)
-    val otherTime = if (form.startTime in startSlots) null else shortTime.format(form.startTime)
+    val startOptions = listOfNotNull(startNow) + startSlots
+    val otherTime = if (form.startTime in startOptions) null else shortTime.format(form.startTime)
+    // Same for an end time that isn't one of the length chips, like a 45 minute pod.
+    val otherEnd = if (form.length in LENGTH_CHOICES) null else stringResource(R.string.create_ends_at_time, shortTime.format(form.endTime))
 
     FieldGroup(label = stringResource(R.string.create_day)) {
         ChoiceRow(
@@ -509,10 +552,16 @@ internal fun WhenFields(
     }
     FieldGroup(label = stringResource(R.string.create_starts)) {
         ChoiceRow(
-            options = startSlots,
+            options = startOptions,
             selected = form.startTime,
-            label = { shortTime.format(it) },
-            onSelect = { time -> time?.let { onFormChange(form.withStartTime(it)) } },
+            label = { if (it == startNow) stringResource(R.string.create_start_now) else shortTime.format(it) },
+            onSelect = { time ->
+                when {
+                    time == null -> Unit
+                    time == startNow -> onStartNow()
+                    else -> onFormChange(form.withStartTime(time))
+                }
+            },
         ) {
             PickerChip(
                 picked = otherTime,
@@ -530,7 +579,14 @@ internal fun WhenFields(
             label = { durationText(it.toMinutes()) },
             enabled = { form.canLast(it) },
             onSelect = { length -> length?.let { onFormChange(form.withLength(it)) } },
-        )
+        ) {
+            PickerChip(
+                picked = otherEnd,
+                label = stringResource(R.string.create_ends_at),
+                icon = R.drawable.ic_clock,
+                onClick = { pickingEnd = true },
+            )
+        }
     }
 
     if (pickingDate) {
@@ -553,6 +609,18 @@ internal fun WhenFields(
                 pickingTime = false
             },
             onDismiss = { pickingTime = false },
+        )
+    }
+    // Any end the picker allows is kept, and validation says if it's before the start, too short or too long.
+    if (pickingEnd) {
+        TimeDialog(
+            title = stringResource(R.string.create_end_time),
+            initial = form.endTime,
+            onConfirm = {
+                onFormChange(form.copy(endTime = it))
+                pickingEnd = false
+            },
+            onDismiss = { pickingEnd = false },
         )
     }
 }
@@ -642,37 +710,78 @@ private fun TimeDialog(
     }
 }
 
-// Common sizes as one tap, and a stepper for any exact size from CAPACITY_MIN to CAPACITY_MAX.
-// The stepper alone would take 48 taps to reach 50, and a slider is hard to stop on an exact number.
+// The slider for a quick rough size, and minus, plus or a typed number for an exact one. All three
+// set the same size, from CAPACITY_MIN to CAPACITY_MAX.
 @Composable
 private fun CapacityPicker(capacity: Int, onChange: (Int) -> Unit) {
+    val people = pluralStringResource(R.plurals.create_people, capacity, capacity)
+    val colors = ReconveneTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChoiceRow(
-            options = CAPACITY_CHOICES,
-            selected = capacity,
-            label = { it.toString() },
-            // Tapping the chosen size again keeps it; there is always a size.
-            onSelect = { size -> size?.let(onChange) },
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedIconButton(onClick = { onChange(capacity - 1) }, enabled = capacity > CAPACITY_MIN) {
+                Icon(painterResource(R.drawable.ic_minus), contentDescription = stringResource(R.string.create_fewer_people))
+            }
+            CapacityField(capacity = capacity, onChange = onChange)
+            OutlinedIconButton(onClick = { onChange(capacity + 1) }, enabled = capacity < CAPACITY_MAX) {
+                Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.create_more_people))
+            }
+        }
+        Slider(
+            value = capacity.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            valueRange = CAPACITY_MIN.toFloat()..CAPACITY_MAX.toFloat(),
+            // One stop per size, so TalkBack moves one person at a time. The 47 tick dots would
+            // crowd the track, so they're hidden.
+            steps = CAPACITY_MAX - CAPACITY_MIN - 1,
+            colors = SliderDefaults.colors(
+                thumbColor = colors.ink,
+                activeTrackColor = colors.ink,
+                inactiveTrackColor = colors.outlineStrong,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
+            modifier = Modifier.semantics { stateDescription = people },
         )
-        CapacityStepper(capacity = capacity, onChange = onChange)
     }
 }
 
+// Digits only, and nothing over CAPACITY_MAX gets in. A number below CAPACITY_MIN, like the 1 on
+// the way to 12, waits until it's valid, and leaving the field puts the size back.
 @Composable
-private fun CapacityStepper(capacity: Int, onChange: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        OutlinedIconButton(onClick = { onChange(capacity - 1) }, enabled = capacity > CAPACITY_MIN) {
-            Icon(painterResource(R.drawable.ic_minus), contentDescription = stringResource(R.string.create_fewer_people))
-        }
-        Text(
-            text = pluralStringResource(R.plurals.create_people, capacity, capacity),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        OutlinedIconButton(onClick = { onChange(capacity + 1) }, enabled = capacity < CAPACITY_MAX) {
-            Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.create_more_people))
+private fun CapacityField(capacity: Int, onChange: (Int) -> Unit) {
+    val text = rememberTextFieldState(capacity.toString())
+    // The collector below runs for as long as the field is shown, so it needs the newest onChange,
+    // which carries the newest form.
+    val latestOnChange by rememberUpdatedState(onChange)
+    LaunchedEffect(text) {
+        snapshotFlow { text.text.toString().toIntOrNull() }.collect { typed ->
+            if (typed != null && typed in CAPACITY_MIN..CAPACITY_MAX) latestOnChange(typed)
         }
     }
+    // The slider or the buttons changed the size, so show it here too.
+    LaunchedEffect(capacity) {
+        if (text.text.toString().toIntOrNull() != capacity) text.setTextAndPlaceCursorAtEnd(capacity.toString())
+    }
+    val label = stringResource(R.string.create_group_size)
+    OutlinedTextField(
+        state = text,
+        inputTransformation = {
+            val typed = asCharSequence()
+            if (!typed.all { it.isDigit() } || (typed.toString().toIntOrNull() ?: 0) > CAPACITY_MAX) revertAllChanges()
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier
+            .width(80.dp)
+            .onFocusChanged { focus ->
+                if (!focus.isFocused && text.text.toString().toIntOrNull() != capacity) {
+                    text.setTextAndPlaceCursorAtEnd(capacity.toString())
+                }
+            }
+            .semantics { contentDescription = label },
+    )
 }
 
 @Composable
@@ -698,6 +807,26 @@ internal fun FormError.message(): String = when (this) {
 }
 
 private val previewNow = ZonedDateTime.of(2026, 11, 10, 14, 0, 0, 0, ZoneId.systemDefault())
+@Composable
+private fun DiscardDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text(stringResource(R.string.create_discard_title)) },
+        text = { Text(stringResource(R.string.create_discard_body)) },
+        confirmButton = {
+            TextButton(
+                onClick = onDiscard,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.create_discard))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepEditing) { Text(stringResource(R.string.create_keep_editing)) }
+        },
+    )
+}
+
 private val previewForm = CreatePodForm(
     title = "Algorithms exam review",
     building = "Mugar Library",

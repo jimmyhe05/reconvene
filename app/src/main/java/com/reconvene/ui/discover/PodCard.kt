@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.reconvene.R
@@ -132,7 +134,16 @@ fun PodBadges(pod: Pod, now: Instant) {
 private fun TimeColumn(pod: Pod, zone: ZoneId) {
     // Grows with large text rather than breaking a time across lines.
     Column(Modifier.widthIn(min = TIME_COLUMN), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(START_TIME.format(pod.startsAt.atZone(zone)), style = TimeStyles.start, softWrap = false)
+        val start = pod.startsAt.atZone(zone)
+        // AM or PM in the smaller end style, so "10:00 AM" fits beside the title.
+        Text(
+            text = buildAnnotatedString {
+                append(START_TIME.format(start))
+                withStyle(TimeStyles.end.toSpanStyle()) { append(" " + AM_PM.format(start)) }
+            },
+            style = TimeStyles.start,
+            softWrap = false,
+        )
         Text(
             text = END_TIME.format(pod.endsAt.atZone(zone)),
             style = TimeStyles.end,
@@ -182,11 +193,7 @@ private fun SpotsLine(pod: Pod) {
 
 @Composable
 private fun hostLine(pod: Pod): String =
-    if (pod.memberNames.size > 3) {
-        stringResource(R.string.pod_hosted_by_going, pod.hostName, pod.memberNames.size)
-    } else {
-        stringResource(R.string.pod_hosted_by, pod.hostName)
-    }
+    stringResource(R.string.pod_hosted_by_going, pod.hostName, pod.memberNames.size)
 
 @Composable
 private fun SkeletonBar(widthFraction: Float, height: Dp) {
@@ -198,6 +205,7 @@ private fun SkeletonBar(widthFraction: Float, height: Dp) {
     )
 }
 
-private val TIME_COLUMN = 64.dp
+private val TIME_COLUMN = 76.dp
 private val START_TIME = DateTimeFormatter.ofPattern("h:mm", Locale.US)
+private val AM_PM = DateTimeFormatter.ofPattern("a", Locale.US)
 private val END_TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US)

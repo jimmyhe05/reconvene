@@ -101,6 +101,22 @@ class CreatePodFormTest {
     }
 
     @Test
+    fun nowIsTheCurrentMinuteAndOnlyForToday() {
+        val now = at(14, 7).plusSeconds(42)
+
+        assertEquals(LocalTime.of(14, 7), startNow(today, now))
+        assertNull(startNow(today.plusDays(1), now))
+    }
+
+    @Test
+    fun aPodStartingNowIsValid() {
+        val now = at(14, 7)
+        val form = validForm.withStartTime(startNow(today, now)!!)
+
+        assertNull(form.validate(now.plusSeconds(30).toInstant(), zone).time)
+    }
+
+    @Test
     fun quickDaysAreTodayAndTomorrow() {
         assertEquals(listOf(today, today.plusDays(1)), quickDays(today))
     }

@@ -26,6 +26,10 @@
     <string name="discover_no_matches_title">No pods match</string>
     <string name="discover_no_matches_body">Try another word, or clear the filters.</string>
     <string name="action_clear_filters">Clear search and filters</string>
+    <string name="discover_out_of_date">Couldn\'t update the list, so these are the pods saved on this phone. They may be out of date.</string>
+    <string name="discover_no_mine_title">No pods yet</string>
+    <string name="discover_no_mine_body">You haven\'t joined or hosted any pods yet.</string>
+    <string name="action_show_all_pods">Show all pods</string>
 
     <string name="section_now_and_soon">Now and soon</string>
     <string name="section_later_today">Later today</string>
@@ -48,6 +52,10 @@
         <item quantity="one">Starts in %1$d min · %2$s</item>
         <item quantity="other">Starts in %1$d min · %2$s</item>
     </plurals>
+    <plurals name="pod_time_starts_in_until">
+        <item quantity="one">Starts in %1$d min · %2$s to %3$s</item>
+        <item quantity="other">Starts in %1$d min · %2$s to %3$s</item>
+    </plurals>
     <string name="pod_time_range">%1$s, %2$s to %3$s</string>
     <string name="pod_place">%1$s, %2$s</string>
     <string name="pod_place_walk">%1$s ·\u00A0%2$d\u00A0min\u00A0walk</string>
@@ -58,7 +66,7 @@
     <string name="nearby_locating">Finding you</string>
     <string name="nearby_denied">Location isn\'t allowed, so pods stay in time order. You can allow it in Settings.</string>
     <string name="nearby_unavailable">Couldn\'t find your location. Check that location is on, then try again.</string>
-    <string name="pod_hosted_by">Hosted by %1$s</string>
+    <string name="nearby_approximate">Your location is only approximate, so walking times may be off. Turn on Precise location in Settings for better ones.</string>
     <string name="pod_hosted_by_going">Hosted by %1$s, %2$d going</string>
     <string name="pod_join">Join</string>
     <string name="pod_joining">Joining</string>
@@ -74,6 +82,8 @@
     <string name="pod_cancel_body">It will disappear from Discover for everyone, including people who joined. This can\'t be undone.</string>
     <string name="pod_created">Pod created. It\'s on Discover now.</string>
     <string name="pod_canceled">Pod canceled.</string>
+    <string name="pod_left">You left the pod.</string>
+    <string name="action_undo">Undo</string>
     <string name="pod_group_kept">Group created. Invites sent.</string>
     <string name="keep_group_heading">Keep studying together</string>
     <string name="keep_group_body">Pods end. A group lasts the semester, with a chat and a shared plan. Everyone else in this pod gets an invite, and nobody is added without accepting.</string>
@@ -219,6 +229,10 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_create_pod">Create pod</string>
 
+    <string name="create_discard_title">Discard this pod?</string>
+    <string name="create_discard_body">What you\'ve filled in won\'t be saved.</string>
+    <string name="create_discard">Discard</string>
+    <string name="create_keep_editing">Keep editing</string>
     <string name="create_title">New pod</string>
     <string name="create_intro">Set a time, a public spot and a group size.</string>
     <string name="create_counter">%1$d of %2$d</string>
@@ -243,8 +257,12 @@
     <string name="create_pick_date">Pick a date</string>
     <string name="create_starts">Starts</string>
     <string name="create_other_time">Other time</string>
+    <string name="create_start_now">Now</string>
     <string name="create_start_time">Start time</string>
     <string name="create_length">How long</string>
+    <string name="create_ends_at">Ends at</string>
+    <string name="create_ends_at_time">Ends %1$s</string>
+    <string name="create_end_time">End time</string>
     <string name="create_when_range">%1$s, %2$s to %3$s</string>
     <string name="create_group_size">Group size</string>
     <string name="create_group_size_hint">Including you. %1$d to %2$d people.</string>

@@ -58,6 +58,22 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun aFailedRefreshMarksCachedPodsOutOfDateUntilARetryWorks() = runTest {
+        repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
+        val viewModel = DiscoverViewModel(repository, auth, clock)
+        assertEquals(false, viewModel.content().outOfDate)
+
+        repository.failRefresh()
+        assertEquals(true, viewModel.content().outOfDate)
+
+        // Trying again keeps the list on screen rather than going back to Loading.
+        viewModel.retry()
+        assertEquals(false, viewModel.content().outOfDate)
+        repository.finishRefresh(listOf(testPod(startsAt = minutesFromNow(30))))
+        assertEquals(false, viewModel.content().outOfDate)
+    }
+
+    @Test
     fun groupsPodsIntoSectionsInStartOrder() = runTest {
         val viewModel = DiscoverViewModel(repository, auth, clock)
 
@@ -203,6 +219,19 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun leavingOffersUndoWhichJoinsTheSamePodOnce() = runTest {
+        repository.cache(listOf(testPod(id = "a1", startsAt = minutesFromNow(30))))
+        val viewModel = DiscoverViewModel(repository, auth, clock)
+
+        viewModel.leave("a1")
+        assertEquals(PodMessage.LEFT, viewModel.message.value)
+
+        viewModel.undoLeave()
+        viewModel.undoLeave()
+        assertEquals(listOf("a1" to PodMember(TERRIER.uid, "Terrier")), repository.joins)
+    }
+
+    @Test
     fun refusedOrFailedJoinShowsAMessageOnce() = runTest {
         repository.cache(listOf(testPod(id = "a1", startsAt = minutesFromNow(30))))
         val viewModel = DiscoverViewModel(repository, auth, clock)
@@ -302,8 +331,69 @@ class DiscoverViewModelTest {
         assertEquals(Nearby.OFF, viewModel.content().nearby)
         assertEquals(PodMessage.LOCATION_DENIED, viewModel.message.value)
     }
+
+    @Test
+    fun anApproximateLocationStillSortsButWarnsUntilPreciseIsOn() = runTest {
+        val viewModel = nearbyViewModel(FixedLocation(buildingLocations.getValue("Mugar Library")))
+
+        viewModel.findNearby(precise = false)
+
+        assertEquals(Nearby.ON, viewModel.content().nearby)
+        assertEquals(PodMessage.LOCATION_APPROXIMATE, viewModel.message.value)
+
+        // Still approximate after a trip to Settings: the warning stays.
+        viewModel.locationAllowed(precise = false)
+        assertEquals(PodMessage.LOCATION_APPROXIMATE, viewModel.message.value)
+
+        viewModel.locationAllowed(precise = true)
+        assertEquals(null, viewModel.message.value)
+    }
+
+    @Test
+    fun turningOnPreciseFindsTheUserAgain() = runTest {
+        val location = CountingLocation(buildingLocations.getValue("Mugar Library"))
+        val viewModel = nearbyViewModel(location)
+
+        viewModel.findNearby(precise = false)
+        assertEquals(1, location.requests)
+
+        // Still approximate: no new request.
+        viewModel.locationAllowed(precise = false)
+        assertEquals(1, location.requests)
+
+        viewModel.locationAllowed(precise = true)
+        assertEquals(2, location.requests)
+        assertEquals(Nearby.ON, viewModel.content().nearby)
+
+        // Already precise now, so coming back again doesn't ask a third time.
+        viewModel.locationAllowed(precise = true)
+        assertEquals(2, location.requests)
+    }
+
+    @Test
+    fun allowingLocationTakesDownOnlyTheDeniedMessage() = runTest {
+        val viewModel = nearbyViewModel(FixedLocation(null))
+
+        viewModel.locationDenied()
+        viewModel.locationAllowed()
+        assertEquals(null, viewModel.message.value)
+
+        // A different message stays up.
+        viewModel.findNearby()
+        viewModel.locationAllowed()
+        assertEquals(PodMessage.LOCATION_UNAVAILABLE, viewModel.message.value)
+    }
 }
 
 private class FixedLocation(private val point: GeoPoint?) : LocationRepository {
     override suspend fun currentLocation(): GeoPoint? = point
+}
+
+private class CountingLocation(private val point: GeoPoint) : LocationRepository {
+    var requests = 0
+
+    override suspend fun currentLocation(): GeoPoint {
+        requests++
+        return point
+    }
 }

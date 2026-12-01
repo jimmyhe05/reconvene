@@ -22,8 +22,6 @@ const val MEETING_POINT_MAX = 80
 const val CAPACITY_MIN = 2
 const val CAPACITY_MAX = 50
 
-// One-tap group sizes, from a small table to a big review session. The stepper reaches every size in between.
-val CAPACITY_CHOICES: List<Int> = listOf(4, 6, 8, 12, 20, 30, 50)
 const val START_WINDOW_DAYS = 7
 val MIN_DURATION: Duration = Duration.ofMinutes(30)
 val MAX_DURATION: Duration = Duration.ofHours(4)
@@ -66,6 +64,10 @@ data class CreatePodForm(
     val capacity: Int = 4,
     val mode: PodMode = PodMode.QUIET,
 ) : Serializable {
+    // Something typed or picked that Back would throw away. Times, size and vibe start filled in.
+    val hasInput: Boolean
+        get() = title.isNotBlank() || course.isNotBlank() || building != null || meetingPoint.isNotBlank()
+
     val meetingPointSuggestions: List<String>
         get() = if (customBuilding) emptyList() else suggestedMeetingPoints[building].orEmpty()
 
@@ -131,6 +133,11 @@ fun startSlots(day: LocalDate, now: ZonedDateTime): List<LocalTime> {
         .filter { it.toLocalDate() == day }
         .map { it.toLocalTime() }
 }
+
+// The current minute, offered as a Now start for today only. The server takes a start that has
+// passed as long as the pod hasn't ended.
+fun startNow(day: LocalDate, now: ZonedDateTime): LocalTime? =
+    if (day == now.toLocalDate()) now.toLocalTime().truncatedTo(ChronoUnit.MINUTES) else null
 
 // Next half hour at least 15 minutes away, for 90 minutes; tomorrow morning if that runs past midnight.
 fun newPodForm(now: ZonedDateTime): CreatePodForm {
