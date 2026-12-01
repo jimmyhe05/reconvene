@@ -290,11 +290,13 @@ private fun PodList(uiState: DiscoverUiState, actions: PodListActions, search: T
                     item(key = "match-count") { MatchCount(uiState.podCount) }
                 }
                 if (uiState.podCount == 0) {
+                    // With only My pods on, nothing matching means they haven't joined any yet.
+                    val onlyMine = uiState.filter == PodFilter(mine = true)
                     item(key = "no-matches") {
                         EmptyState(
                             icon = R.drawable.ic_search,
-                            title = stringResource(R.string.discover_no_matches_title),
-                            body = stringResource(R.string.discover_no_matches_body),
+                            title = stringResource(if (onlyMine) R.string.discover_no_mine_title else R.string.discover_no_matches_title),
+                            body = stringResource(if (onlyMine) R.string.discover_no_mine_body else R.string.discover_no_matches_body),
                             action = {
                                 OutlinedButton(
                                     shape = MaterialTheme.shapes.small,
@@ -303,7 +305,7 @@ private fun PodList(uiState: DiscoverUiState, actions: PodListActions, search: T
                                         actions.onClearFilter()
                                     },
                                 ) {
-                                    Text(stringResource(R.string.action_clear_filters))
+                                    Text(stringResource(if (onlyMine) R.string.action_show_all_pods else R.string.action_clear_filters))
                                 }
                             },
                         )
@@ -397,17 +399,12 @@ private fun FilterToggle(label: String, selected: Boolean, onClick: () -> Unit) 
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
-        // Selected chips are filled with ink, like the main buttons.
+        // Selected chips are filled with ink, like the main buttons. No checkmark: it widened the
+        // chip and pushed the chips after it onto another row.
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = colors.ink,
             selectedLabelColor = colors.canvas,
-            selectedLeadingIconColor = colors.canvas,
         ),
-        leadingIcon = if (selected) {
-            { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
-        } else {
-            null
-        },
     )
 }
 

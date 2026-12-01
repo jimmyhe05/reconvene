@@ -147,6 +147,18 @@ class DiscoverScreenTest {
         composeRule.onNodeWithText("Algorithms exam review").assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.discover_no_matches_title)).assertDoesNotExist()
     }
+
+    // The viewer is in none of the pods, so My pods on its own matches nothing.
+    @Test
+    fun emptyMyPodsSaysNoneJoinedYet() {
+        composeRule.onNodeWithText(context.getString(R.string.discover_filter_mine)).performClick()
+
+        composeRule.onNodeWithText(context.getString(R.string.discover_no_mine_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.discover_no_matches_body)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.action_show_all_pods)).performClick()
+
+        composeRule.onNodeWithText("Algorithms exam review").assertIsDisplayed()
+    }
 }
 
 private class StaticPodRepository(private val pods: List<Pod>) : PodRepository {
