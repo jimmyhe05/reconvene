@@ -21,6 +21,7 @@ enum class PodMessage(@StringRes val textRes: Int, @StringRes val actionRes: Int
     LOCATION_UNAVAILABLE(R.string.nearby_unavailable, R.string.action_retry),
     LOCATION_APPROXIMATE(R.string.nearby_approximate, R.string.nearby_open_settings),
     NO_MAPS_APP(R.string.pod_detail_no_maps),
+    NO_CALENDAR_APP(R.string.pod_detail_no_calendar),
     ;
 
     // A message with a button stays until it's used or dismissed, except Undo, which is only offered

@@ -116,6 +116,8 @@ class PodDetailViewModel(
 
     fun mapUnavailable() = actions.show(PodMessage.NO_MAPS_APP)
 
+    fun calendarUnavailable() = actions.show(PodMessage.NO_CALENDAR_APP)
+
     fun messageShown() = actions.messageShown()
 
     // The stored copy shows at once. The refresh catches changes since Discover last loaded, and

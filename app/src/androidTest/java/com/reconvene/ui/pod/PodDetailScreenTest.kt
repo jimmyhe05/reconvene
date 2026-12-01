@@ -1,6 +1,8 @@
 package com.reconvene.ui.pod
 
 import android.content.Context
+import android.content.Intent
+import android.provider.CalendarContract
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -108,6 +110,39 @@ class PodDetailScreenTest {
 
         composeRule.onNodeWithText(context.getString(R.string.pod_place_walk, place, 4), useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.pod_detail_open_maps)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.pod_detail_add_calendar)).assertDoesNotExist()
+    }
+
+    @Test
+    fun someoneGoingCanAddThePodToTheirCalendar() {
+        var added: Pair<Pod, String>? = null
+        val pod = pod(host = maya, members = listOf(maya, you))
+        composeRule.setContent {
+            ReconveneTheme {
+                PodDetailContent(
+                    uiState = PodDetailUiState.Content(pod, now, viewerUid = you.uid),
+                    onBack = {},
+                    onAddToCalendar = { p, place -> added = p to place },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_detail_add_calendar)).performClick()
+
+        assertEquals(pod to context.getString(R.string.pod_place, "Mugar Library", "2nd floor"), added)
+    }
+
+    @Test
+    fun theCalendarGetsTheTitlePlaceAndTimes() {
+        val pod = pod(host = maya)
+        val intent = calendarIntent(pod, "Mugar Library, 2nd floor")
+
+        assertEquals(Intent.ACTION_INSERT, intent.action)
+        assertEquals(CalendarContract.Events.CONTENT_URI, intent.data)
+        assertEquals("Algorithms exam review", intent.getStringExtra(CalendarContract.Events.TITLE))
+        assertEquals("Mugar Library, 2nd floor", intent.getStringExtra(CalendarContract.Events.EVENT_LOCATION))
+        assertEquals(pod.startsAt.toEpochMilli(), intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0))
+        assertEquals(pod.endsAt.toEpochMilli(), intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, 0))
     }
 
     @Test

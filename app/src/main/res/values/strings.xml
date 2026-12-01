@@ -63,6 +63,8 @@
     <string name="nearby_open_settings">Open settings</string>
     <string name="pod_detail_open_maps">Open in Maps</string>
     <string name="pod_detail_no_maps">No maps app is installed to show this place.</string>
+    <string name="pod_detail_add_calendar">Add to calendar</string>
+    <string name="pod_detail_no_calendar">No calendar app is installed to add this pod.</string>
     <string name="nearby_locating">Finding you</string>
     <string name="nearby_denied">Location isn\'t allowed, so pods stay in time order. You can allow it in Settings.</string>
     <string name="nearby_unavailable">Couldn\'t find your location. Check that location is on, then try again.</string>
