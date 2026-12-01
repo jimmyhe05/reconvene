@@ -350,6 +350,27 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun turningOnPreciseFindsTheUserAgain() = runTest {
+        val location = CountingLocation(buildingLocations.getValue("Mugar Library"))
+        val viewModel = nearbyViewModel(location)
+
+        viewModel.findNearby(precise = false)
+        assertEquals(1, location.requests)
+
+        // Still approximate: no new request.
+        viewModel.locationAllowed(precise = false)
+        assertEquals(1, location.requests)
+
+        viewModel.locationAllowed(precise = true)
+        assertEquals(2, location.requests)
+        assertEquals(Nearby.ON, viewModel.content().nearby)
+
+        // Already precise now, so coming back again doesn't ask a third time.
+        viewModel.locationAllowed(precise = true)
+        assertEquals(2, location.requests)
+    }
+
+    @Test
     fun allowingLocationTakesDownOnlyTheDeniedMessage() = runTest {
         val viewModel = nearbyViewModel(FixedLocation(null))
 
@@ -366,4 +387,13 @@ class DiscoverViewModelTest {
 
 private class FixedLocation(private val point: GeoPoint?) : LocationRepository {
     override suspend fun currentLocation(): GeoPoint? = point
+}
+
+private class CountingLocation(private val point: GeoPoint) : LocationRepository {
+    var requests = 0
+
+    override suspend fun currentLocation(): GeoPoint {
+        requests++
+        return point
+    }
 }

@@ -55,6 +55,9 @@ class DiscoverViewModel(
     private val here = MutableStateFlow<Located>(Located.Off)
     private var locateJob: Job? = null
 
+    // True while the list is sorted by a location shared as approximate.
+    private var fixIsApproximate = false
+
     init {
         // Reloads on sign-in and sign-out, since what the user may read depends on who they are.
         viewModelScope.launch {
@@ -100,7 +103,7 @@ class DiscoverViewModel(
     // approximate location was shared, which Android can place a kilometer or two away: further
     // than most walks between buildings.
     fun findNearby(precise: Boolean = true) {
-        locationAllowed(precise)
+        clearLocationMessages(precise)
         if (here.value == Located.Finding) return
         here.value = Located.Finding
         locateJob = viewModelScope.launch {
@@ -112,6 +115,7 @@ class DiscoverViewModel(
                 null
             }
             here.value = point?.let { Located.At(it) } ?: Located.Off
+            fixIsApproximate = point != null && !precise
             when {
                 point == null -> actions.show(PodMessage.LOCATION_UNAVAILABLE)
                 !precise -> actions.show(PodMessage.LOCATION_APPROXIMATE)
@@ -126,9 +130,15 @@ class DiscoverViewModel(
 
     fun locationDenied() = actions.show(PodMessage.LOCATION_DENIED)
 
-    // Takes down "Location isn't allowed" once it is, say after a trip to Settings, and the
-    // approximate warning once Precise is on.
+    // After a trip to Settings. Once Precise is on, a list sorted by an approximate fix finds the
+    // user again, so the walking times come from the precise location.
     fun locationAllowed(precise: Boolean = true) {
+        clearLocationMessages(precise)
+        if (precise && fixIsApproximate && here.value is Located.At) findNearby(precise = true)
+    }
+
+    // Takes down "Location isn't allowed" once it is, and the approximate warning once Precise is on.
+    private fun clearLocationMessages(precise: Boolean) {
         val shown = message.value
         if (shown == PodMessage.LOCATION_DENIED || (precise && shown == PodMessage.LOCATION_APPROXIMATE)) {
             actions.messageShown()
