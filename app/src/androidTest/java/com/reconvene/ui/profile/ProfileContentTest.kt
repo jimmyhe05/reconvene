@@ -3,6 +3,7 @@ package com.reconvene.ui.profile
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -143,5 +144,20 @@ class ProfileContentTest {
         composeRule.onNodeWithText("Ana").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Unblock Ben").performClick()
         assertEquals("ben", unblocked)
+    }
+
+    @Test
+    fun anOpenChoiceSurvivesRotation() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            ReconveneTheme {
+                ProfileContent(uiState = ProfileUiState(isAvailable = true, user = terrier), onSignIn = {}, onSignOut = {})
+            }
+        }
+        composeRule.onNodeWithText(string(R.string.profile_appearance)).performScrollTo().performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText(string(R.string.appearance_dark)).assertIsDisplayed()
     }
 }

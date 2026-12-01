@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,7 +45,8 @@ fun NumberedLine(number: Int, @StringRes text: Int) {
                 text = "%02d".format(number),
                 style = TimeStyles.meta,
                 color = ReconveneTheme.colors.inkMuted,
-                modifier = Modifier.width(24.dp).padding(top = 2.dp),
+                softWrap = false,
+                modifier = Modifier.widthIn(min = 24.dp).padding(top = 2.dp),
             )
             Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
         }
