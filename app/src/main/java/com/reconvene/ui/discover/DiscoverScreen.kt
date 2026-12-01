@@ -102,11 +102,15 @@ fun DiscoverScreen(
     // Location is asked for here, the moment someone taps Nearest first, never at startup.
     val context = LocalContext.current
     val askForLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        if (grants.values.any { it }) viewModel.findNearby() else viewModel.locationDenied()
+        if (grants.values.any { it }) {
+            viewModel.findNearby(precise = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true)
+        } else {
+            viewModel.locationDenied()
+        }
     }
-    // Coming back from Settings with location now allowed.
+    // Coming back from Settings with location, or Precise location, now allowed.
     LifecycleResumeEffect(Unit) {
-        if (hasLocationPermission(context)) viewModel.locationAllowed()
+        if (hasLocationPermission(context)) viewModel.locationAllowed(precise = hasPreciseLocation(context))
         onPauseOrDispose {}
     }
     val nearby = (uiState as? DiscoverUiState.Content)?.nearby ?: Nearby.OFF
@@ -131,7 +135,7 @@ fun DiscoverScreen(
             onNearestFirst = {
                 when {
                     nearby != Nearby.OFF -> viewModel.stopNearby()
-                    hasLocationPermission(context) -> viewModel.findNearby()
+                    hasLocationPermission(context) -> viewModel.findNearby(precise = hasPreciseLocation(context))
                     else -> askForLocation.launch(LOCATION_PERMISSIONS)
                 }
             },
@@ -165,6 +169,10 @@ private fun hasLocationPermission(context: Context): Boolean = LOCATION_PERMISSI
     ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
 }
 
+// Fine means Precise location; with only coarse, Android gives an approximate one.
+private fun hasPreciseLocation(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
 @Composable
 fun DiscoverContent(
     uiState: DiscoverUiState,
@@ -189,7 +197,7 @@ fun DiscoverContent(
             onMessageShown()
             if (result == SnackbarResult.ActionPerformed) {
                 when (message) {
-                    PodMessage.LOCATION_DENIED -> actions.onOpenAppSettings()
+                    PodMessage.LOCATION_DENIED, PodMessage.LOCATION_APPROXIMATE -> actions.onOpenAppSettings()
                     PodMessage.LOCATION_UNAVAILABLE -> actions.onNearestFirst()
                     else -> Unit
                 }

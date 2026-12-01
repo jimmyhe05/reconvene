@@ -91,9 +91,11 @@ class DiscoverViewModel(
 
     fun messageShown() = actions.messageShown()
 
-    // The screen calls this once the location permission is granted.
-    fun findNearby() {
-        locationAllowed()
+    // The screen calls this once the location permission is granted. precise is false when only an
+    // approximate location was shared, which Android can place a kilometer or two away: further
+    // than most walks between buildings.
+    fun findNearby(precise: Boolean = true) {
+        locationAllowed(precise)
         if (here.value == Located.Finding) return
         here.value = Located.Finding
         locateJob = viewModelScope.launch {
@@ -105,7 +107,10 @@ class DiscoverViewModel(
                 null
             }
             here.value = point?.let { Located.At(it) } ?: Located.Off
-            if (point == null) actions.show(PodMessage.LOCATION_UNAVAILABLE)
+            when {
+                point == null -> actions.show(PodMessage.LOCATION_UNAVAILABLE)
+                !precise -> actions.show(PodMessage.LOCATION_APPROXIMATE)
+            }
         }
     }
 
@@ -116,9 +121,13 @@ class DiscoverViewModel(
 
     fun locationDenied() = actions.show(PodMessage.LOCATION_DENIED)
 
-    // Takes down "Location isn't allowed" once it is, say after a trip to Settings.
-    fun locationAllowed() {
-        if (message.value == PodMessage.LOCATION_DENIED) actions.messageShown()
+    // Takes down "Location isn't allowed" once it is, say after a trip to Settings, and the
+    // approximate warning once Precise is on.
+    fun locationAllowed(precise: Boolean = true) {
+        val shown = message.value
+        if (shown == PodMessage.LOCATION_DENIED || (precise && shown == PodMessage.LOCATION_APPROXIMATE)) {
+            actions.messageShown()
+        }
     }
 
     private fun loadPods() {

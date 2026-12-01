@@ -304,6 +304,23 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun anApproximateLocationStillSortsButWarnsUntilPreciseIsOn() = runTest {
+        val viewModel = nearbyViewModel(FixedLocation(buildingLocations.getValue("Mugar Library")))
+
+        viewModel.findNearby(precise = false)
+
+        assertEquals(Nearby.ON, viewModel.content().nearby)
+        assertEquals(PodMessage.LOCATION_APPROXIMATE, viewModel.message.value)
+
+        // Still approximate after a trip to Settings: the warning stays.
+        viewModel.locationAllowed(precise = false)
+        assertEquals(PodMessage.LOCATION_APPROXIMATE, viewModel.message.value)
+
+        viewModel.locationAllowed(precise = true)
+        assertEquals(null, viewModel.message.value)
+    }
+
+    @Test
     fun allowingLocationTakesDownOnlyTheDeniedMessage() = runTest {
         val viewModel = nearbyViewModel(FixedLocation(null))
 
