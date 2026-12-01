@@ -12,8 +12,8 @@ This is the app as of Update 2 (November 24, 2026). It is not feature-complete y
 
 | | Features |
 |---|---|
-| **Done** | Sign in with a verified @bu.edu Google account. Discover upcoming and ongoing pods, grouped by day, with search, filters and walking times. Create a pod for 2 to 50 people, with suggested buildings and meeting points. Join and leave a pod; the host can cancel it. Groups: the pod's host keeps it as a group for the semester, with invites, group chat, and proposing, voting on and scheduling the next session, which then shows on the group's Plan; members can report a message and block someone. A Members tab lists who's in the group with the host marked; members can leave, and the host can hand the role to another member (leaving once they accept) or disband the group. Profile shows this semester's pods, hours and groups, the next pod, an appearance choice (follow the phone, light or dark), reminders before a pod starts (15, 30 or 60 minutes ahead, off by default), blocked people and advice on meeting safely. Pods and groups stay readable offline. App data is left out of backups and device transfer. |
-| **Next (Final, Dec 8)** | Quick states ("Here", "Running late") with a shared timer. |
+| **Done** | Sign in with a verified @bu.edu Google account. Discover upcoming and ongoing pods, grouped by day, with search, filters and walking times. Create a pod for 2 to 50 people, with suggested buildings and meeting points. Join and leave a pod; the host can cancel it. On a pod, the people going can mark themselves Here or Running late, the host can leave a one-line note, and both update live while the pod is open; a pod you're going to can be added to your calendar. Groups: the pod's host keeps it as a group for the semester, with invites, group chat, and proposing, voting on and scheduling the next session, which then shows on the group's Plan; members can report a message and block someone. A Members tab lists who's in the group with the host marked; members can leave, and the host can hand the role to another member (leaving once they accept) or disband the group. Profile shows this semester's pods, hours and groups, the next pod, an appearance choice (follow the phone, light or dark), reminders before a pod starts (15, 30 or 60 minutes ahead, off by default), blocked people and advice on meeting safely. Pods and groups stay readable offline. App data is left out of backups and device transfer. |
+| **Next (after Dec 8)** | A group invite link, so groups can grow past the pod they came from, then breakout pods for different topics within one group session. |
 | **Deferred** | Deleting an account from the app, a board for asks and offers, matching people by courses and free time, push notifications from the server. |
 
 ## Team
@@ -152,6 +152,9 @@ Note that `connectedDebugAndroidTest` uninstalls the app when it finishes, which
 - A pod stores its host's and members' Google display names and Firebase user ids, nothing else about them.
   Location is read on the phone only when someone taps Nearest first, to show walking times; it is
   never stored or sent.
+- Quick states and the host's note are stored on the pod, so any signed-in BU user who can see the pod
+  can see them. Leaving a pod clears the leaver's state. Add to calendar hands the pod to the phone's
+  calendar app; Reconvene doesn't read or write the calendar itself.
 - Reminders are scheduled on the phone with WorkManager from the pods already synced there; nothing is
   sent to a server to notify the user. The app asks for permission to notify only when reminders are turned on.
 - The app opts out of Android backup and device-to-device transfer, so cached pods and the signed-in
