@@ -178,6 +178,28 @@ class CreatePodScreenTest {
         assertEquals(ZonedDateTime.of(2026, 11, 10, 17, 0, 0, 0, zone).toInstant(), pod.endsAt)
     }
 
+    // The new form runs 2:30 to 4:00 PM. An end that matches no length chip shows on Ends at.
+    @Test
+    fun anEndTimeThatIsNoLengthChipShowsOnEndsAt() {
+        composeRule.setContent {
+            ReconveneTheme {
+                CreatePodScreen(onBack = {}, onCreated = {}, viewModel = viewModel)
+            }
+        }
+        val endsAt = composeRule.onNodeWithText(string(R.string.create_ends_at))
+        endsAt.performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.create_end_time)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        composeRule.runOnIdle {
+            viewModel.updateForm(viewModel.uiState.value.form.copy(endTime = LocalTime.of(15, 15)))
+        }
+        val quarterPastThree = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(LocalTime.of(15, 15))
+
+        composeRule.onNodeWithText(string(R.string.create_ends_at_time, quarterPastThree)).performScrollTo().assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(null, viewModel.uiState.value.errors.time) }
+    }
+
     @Test
     fun pickingADateFromTheCalendarSetsThePodDay() {
         composeRule.setContent {

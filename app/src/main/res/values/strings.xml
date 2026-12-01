@@ -260,6 +260,9 @@
     <string name="create_start_now">Now</string>
     <string name="create_start_time">Start time</string>
     <string name="create_length">How long</string>
+    <string name="create_ends_at">Ends at</string>
+    <string name="create_ends_at_time">Ends %1$s</string>
+    <string name="create_end_time">End time</string>
     <string name="create_when_range">%1$s, %2$s to %3$s</string>
     <string name="create_group_size">Group size</string>
     <string name="create_group_size_hint">Including you. %1$d to %2$d people.</string>

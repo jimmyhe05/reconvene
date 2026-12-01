@@ -511,6 +511,7 @@ internal fun WhenFields(
 ) {
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
+    var pickingEnd by rememberSaveable { mutableStateOf(false) }
     val quickDays = quickDays(today)
     val summary = if (form.length > Duration.ZERO) {
         stringResource(
@@ -526,6 +527,8 @@ internal fun WhenFields(
     val otherDay = if (form.day in quickDays) null else dayLabel(form.day, today)
     val startOptions = listOfNotNull(startNow) + startSlots
     val otherTime = if (form.startTime in startOptions) null else shortTime.format(form.startTime)
+    // Same for an end time that isn't one of the length chips, like a 45 minute pod.
+    val otherEnd = if (form.length in LENGTH_CHOICES) null else stringResource(R.string.create_ends_at_time, shortTime.format(form.endTime))
 
     FieldGroup(label = stringResource(R.string.create_day)) {
         ChoiceRow(
@@ -565,7 +568,14 @@ internal fun WhenFields(
             label = { durationText(it.toMinutes()) },
             enabled = { form.canLast(it) },
             onSelect = { length -> length?.let { onFormChange(form.withLength(it)) } },
-        )
+        ) {
+            PickerChip(
+                picked = otherEnd,
+                label = stringResource(R.string.create_ends_at),
+                icon = R.drawable.ic_clock,
+                onClick = { pickingEnd = true },
+            )
+        }
     }
 
     if (pickingDate) {
@@ -588,6 +598,18 @@ internal fun WhenFields(
                 pickingTime = false
             },
             onDismiss = { pickingTime = false },
+        )
+    }
+    // Any end the picker allows is kept, and validation says if it's before the start, too short or too long.
+    if (pickingEnd) {
+        TimeDialog(
+            title = stringResource(R.string.create_end_time),
+            initial = form.endTime,
+            onConfirm = {
+                onFormChange(form.copy(endTime = it))
+                pickingEnd = false
+            },
+            onDismiss = { pickingEnd = false },
         )
     }
 }
