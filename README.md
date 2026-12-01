@@ -134,8 +134,11 @@ and publishing the security rules.
 
 - **Unit tests** (`app/src/test`) cover the pod and group rules, the @bu.edu check, Firestore document
   mapping, the repositories' sync and error handling, and the Discover, Create and Profile ViewModels.
-- **Instrumented tests** (`app/src/androidTest`) cover the Room DAOs against an in-memory database and the
-  Create screen with a Compose UI test.
+- **Instrumented tests** (`app/src/androidTest`) cover the Room DAOs against an in-memory database and
+  every screen with Compose UI tests, including state kept across rotation.
+- **Accessibility**: `AccessibilityAuditTest` runs Google's Accessibility Test Framework on every screen in
+  light and dark, and fails on a missing label, a touch target that's too small or text with too little
+  contrast. Screens were also checked by hand on a 320dp-wide phone at 2x text.
 - **CI** ([`.github/workflows`](.github/workflows)) builds the app and runs the unit tests on every pull
   request and every push to `main`.
 - **Security rules** were tested against the Firestore emulator before publishing; see
