@@ -62,7 +62,7 @@ class PodDaoTest {
         assertEquals(null, podDao.observeById("missing").first())
     }
 
-    // An older build could have saved "Okay to coordinate" as COORDINATE, which now reads as Open to chat.
+    // An older build could have saved "Okay to coordinate" as COORDINATE, which now reads as Open to talk.
     @Test
     fun aStoredCoordinatePodReadsAsOpenToChat() = runTest {
         podDao.upsertAll(listOf(pod(id = "a1").toEntity()))

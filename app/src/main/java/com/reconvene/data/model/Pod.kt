@@ -70,7 +70,7 @@ data class Pod(
     fun withoutMember(uid: String): Pod = copy(members = members.filterNot { member -> member.uid == uid })
 }
 
-// QUIET is "Quiet" and TALK is "Open to chat". Older pods can be saved as COORDINATE
+// QUIET is "Quiet" and TALK is "Open to talk". Older pods can be saved as COORDINATE
 // ("Okay to coordinate"), which now counts as TALK.
 enum class PodMode {
     QUIET,
