@@ -288,7 +288,7 @@ private fun PodDetails(
                 )
                 uiState.fromGroup?.let { FromGroupDetail(it, onOpenGroup) }
             }
-            HostNoteSection(pod, canEdit = uiState.canEditNote, onSave = onSaveNote)
+            HostNoteSection(pod, canEdit = uiState.canEditNote, isBusy = uiState.isBusy, onSave = onSaveNote)
             WhoIsGoing(uiState, onSetQuickState)
             if (uiState.keep != KeepOption.HIDDEN) {
                 KeepGroupSection(pod, isKeeping = uiState.keep == KeepOption.KEEPING, onKeep = onKeep)
@@ -358,7 +358,7 @@ private fun WhoIsGoing(uiState: PodDetailUiState.Content, onSetQuickState: (Quic
                 color = ReconveneTheme.colors.inkMuted,
             )
         }
-        if (uiState.canSetQuickState) QuickStateChips(uiState.myState, onSetQuickState)
+        if (uiState.canSetQuickState) QuickStateChips(uiState.myState, enabled = !uiState.isBusy, onSet = onSetQuickState)
         pod.members.forEach { member ->
             key(member.uid) {
                 MemberRow(

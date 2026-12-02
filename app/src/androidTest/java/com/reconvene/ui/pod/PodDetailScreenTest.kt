@@ -3,7 +3,11 @@ package com.reconvene.ui.pod
 import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
@@ -168,6 +172,29 @@ class PodDetailScreenTest {
 
         composeRule.onNodeWithText("Window table on the left", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.pod_note_edit)).assertIsDisplayed()
+    }
+
+    @Test
+    fun whileAChangeIsSendingSaveWaitsWithTheDraftAndTheChipsWait() {
+        var uiState by mutableStateOf(PodDetailUiState.Content(running, now, viewerUid = you.uid))
+        composeRule.setContent {
+            ReconveneTheme {
+                PodDetailContent(uiState = uiState, onBack = {})
+            }
+        }
+        val save = hasText(context.getString(R.string.pod_note_save)) and hasAnyAncestor(isDialog())
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_note_add)).performClick()
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Window table")
+        uiState = uiState.copy(isBusy = true)
+
+        composeRule.onNode(save).assertIsNotEnabled()
+        composeRule.onNodeWithText(context.getString(R.string.pod_state_set_here)).assertIsNotEnabled()
+
+        uiState = uiState.copy(isBusy = false)
+
+        composeRule.onNode(save).assertIsEnabled()
+        composeRule.onNode(hasText("Window table") and hasAnyAncestor(isDialog())).assertExists()
     }
 
     @Test

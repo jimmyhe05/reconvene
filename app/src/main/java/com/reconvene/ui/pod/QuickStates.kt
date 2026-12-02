@@ -38,15 +38,17 @@ val QuickState.labelRes: Int
         QuickState.LATE -> R.string.pod_state_late
     }
 
-// The viewer's own state. Tapping the selected one clears it.
+// The viewer's own state. Tapping the selected one clears it. Disabled while another change to
+// the pod is being sent, since that one has to finish first.
 @Composable
-internal fun QuickStateChips(myState: QuickState?, onSet: (QuickState?) -> Unit) {
+internal fun QuickStateChips(myState: QuickState?, enabled: Boolean, onSet: (QuickState?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickState.entries.forEach { state ->
                 FilterChip(
                     selected = myState == state,
                     onClick = { onSet(if (myState == state) null else state) },
+                    enabled = enabled,
                     label = { Text(stringResource(if (state == QuickState.HERE) R.string.pod_state_set_here else state.labelRes)) },
                 )
             }
@@ -59,9 +61,10 @@ internal fun QuickStateChips(myState: QuickState?, onSet: (QuickState?) -> Unit)
     }
 }
 
-// Everyone sees the note; the host also gets a button to write or change it.
+// Everyone sees the note; the host also gets a button to write or change it. While another change
+// is being sent, Save waits and the dialog keeps the draft.
 @Composable
-internal fun HostNoteSection(pod: Pod, canEdit: Boolean, onSave: (String) -> Unit) {
+internal fun HostNoteSection(pod: Pod, canEdit: Boolean, isBusy: Boolean, onSave: (String) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     if (pod.hostNote == null && !canEdit) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -79,7 +82,7 @@ internal fun HostNoteSection(pod: Pod, canEdit: Boolean, onSave: (String) -> Uni
             }
         }
         if (canEdit) {
-            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { editing = true }) {
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { editing = true }, enabled = !isBusy) {
                 Text(stringResource(if (pod.hostNote == null) R.string.pod_note_add else R.string.pod_note_edit))
             }
         }
@@ -87,6 +90,7 @@ internal fun HostNoteSection(pod: Pod, canEdit: Boolean, onSave: (String) -> Uni
     if (editing) {
         HostNoteDialog(
             note = pod.hostNote.orEmpty(),
+            canSave = !isBusy,
             onSave = { note ->
                 editing = false
                 onSave(note)
@@ -97,7 +101,7 @@ internal fun HostNoteSection(pod: Pod, canEdit: Boolean, onSave: (String) -> Uni
 }
 
 @Composable
-private fun HostNoteDialog(note: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+private fun HostNoteDialog(note: String, canSave: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var draft by rememberSaveable { mutableStateOf(note) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -119,7 +123,7 @@ private fun HostNoteDialog(note: String, onSave: (String) -> Unit, onDismiss: ()
             )
         },
         confirmButton = {
-            TextButton(onClick = { onSave(draft) }) {
+            TextButton(onClick = { onSave(draft) }, enabled = canSave) {
                 Text(stringResource(R.string.pod_note_save))
             }
         },
