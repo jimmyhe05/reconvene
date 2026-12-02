@@ -1,6 +1,8 @@
 package com.reconvene.ui.pod
 
 import com.reconvene.data.model.Pod
+import com.reconvene.data.model.PodTiming
+import com.reconvene.data.model.QuickState
 import java.time.Instant
 
 sealed interface PodDetailUiState {
@@ -23,7 +25,23 @@ sealed interface PodDetailUiState {
         val walkMinutes: Int? = null,
         // Set when a group scheduled this pod. name is null when the viewer isn't in that group.
         val fromGroup: FromGroup? = null,
-    ) : PodDetailUiState
+    ) : PodDetailUiState {
+        // Only for someone going, while the pod is still ahead or running.
+        val canAddToCalendar: Boolean
+            get() = viewerUid != null && pod.hasMember(viewerUid) && isStillOn
+
+        val myState: QuickState?
+            get() = viewerUid?.let { pod.stateOf(it) }
+
+        val canSetQuickState: Boolean
+            get() = viewerUid != null && pod.hasMember(viewerUid) && pod.quickStatesOpen(now)
+
+        val canEditNote: Boolean
+            get() = viewerUid == pod.hostUid && isStillOn
+
+        private val isStillOn: Boolean
+            get() = pod.timing(now).let { it == PodTiming.UPCOMING || it == PodTiming.ONGOING }
+    }
 }
 
 data class FromGroup(val id: String, val name: String?)

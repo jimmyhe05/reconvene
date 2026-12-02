@@ -4,12 +4,14 @@ rules_version = '2';
 // - Create: the creator must be the host and the only member. Or a group's host schedules the group's
 //   proposal: the pod matches it, everyone who said they can come is in, and the same write clears it.
 // - Update: a user may add or remove only themselves in members. Joining stops at capacity and
-//   10 minutes before the end. The host can't leave.
+//   10 minutes before the end. The host can't leave. Leaving also clears the leaver's quick state.
+// - Quick states: someone going sets or clears only their own, HERE or LATE, until the pod ends.
+// - Host note: only the host writes or removes it, up to 140 characters, until the pod ends.
 // - Cancel: only the host, only canceled going from false to true, and only before the pod ends.
 // - Delete: never. Hosts cancel instead, which keeps the pod on record.
 //
 // Field names and limits must match PodFields in FirestorePodMapping.kt, the limits in CreatePodForm.kt,
-// and JOIN_CUTOFF and MEMBER_NAME_MAX in Pod.kt.
+// and JOIN_CUTOFF, MEMBER_NAME_MAX, HOST_NOTE_MAX and QuickState in Pod.kt.
 //
 // Groups (GroupFields in FirestoreGroupMapping.kt, the rules in Group.kt). A group's id is its pod's id.
 // - Read: people in the group or invited to it, and whoever kept it, so they learn it already exists.
@@ -47,7 +49,9 @@ service cloud.firestore {
                 && isScheduledPod(podId, request.resource.data)));
       allow update: if isBuUser() && (isJoin(resource.data, request.resource.data)
                                        || isLeave(resource.data, request.resource.data)
-                                       || isCancel(resource.data, request.resource.data));
+                                       || isCancel(resource.data, request.resource.data)
+                                       || isSetQuickState(resource.data, request.resource.data)
+                                       || isSetHostNote(resource.data, request.resource.data));
       allow delete: if false;
     }
 
@@ -161,15 +165,41 @@ service cloud.firestore {
         && request.time < before.endsAt - duration.value(10, 'm');
     }
 
-    // Only members changes, and the only change is the user's own key being removed.
+    // Only the user's own key is removed from members, and from states if they set one.
     function isLeave(before, after) {
       let uid = request.auth.uid;
       let change = after.members.diff(before.members);
-      return after.diff(before).affectedKeys().hasOnly(['members'])
+      let states = after.get('states', {});
+      return after.diff(before).affectedKeys().hasOnly(['members', 'states'])
         && change.removedKeys() == [uid].toSet()
         && change.addedKeys().size() == 0
         && change.changedKeys().size() == 0
-        && uid != before.hostUid;
+        && uid != before.hostUid
+        && states is map
+        && states.diff(before.get('states', {})).affectedKeys().hasOnly([uid])
+        && !(uid in states);
+    }
+
+    // Someone going sets or clears only their own quick state, while the pod is on.
+    function isSetQuickState(before, after) {
+      let uid = request.auth.uid;
+      let states = after.get('states', {});
+      return after.diff(before).affectedKeys().hasOnly(['states'])
+        && states is map
+        && uid in before.members
+        && states.diff(before.get('states', {})).affectedKeys().hasOnly([uid])
+        && (!(uid in states) || states[uid] in ['HERE', 'LATE'])
+        && before.canceled == false
+        && request.time < before.endsAt;
+    }
+
+    // Only the host writes or removes the note, while the pod is on.
+    function isSetHostNote(before, after) {
+      return after.diff(before).affectedKeys().hasOnly(['hostNote'])
+        && request.auth.uid == before.hostUid
+        && (!('hostNote' in after) || (after.hostNote is string && after.hostNote.size() <= 140))
+        && before.canceled == false
+        && request.time < before.endsAt;
     }
 
     // Only canceled changes, from false to true, by the host, before the end.

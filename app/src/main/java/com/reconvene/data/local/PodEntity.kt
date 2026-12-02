@@ -5,6 +5,7 @@ import androidx.room.PrimaryKey
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.QuickState
 import java.time.Instant
 
 @Entity(tableName = "pods")
@@ -23,6 +24,8 @@ data class PodEntity(
     val mode: PodMode,
     val canceled: Boolean,
     val groupId: String?,
+    val states: Map<String, QuickState>,
+    val hostNote: String?,
 )
 
 fun PodEntity.toPod() = Pod(
@@ -40,6 +43,8 @@ fun PodEntity.toPod() = Pod(
     mode = mode,
     canceled = canceled,
     groupId = groupId,
+    states = states,
+    hostNote = hostNote,
 )
 
 fun Pod.toEntity() = PodEntity(
@@ -57,4 +62,6 @@ fun Pod.toEntity() = PodEntity(
     mode = mode,
     canceled = canceled,
     groupId = groupId,
+    states = states,
+    hostNote = hostNote,
 )

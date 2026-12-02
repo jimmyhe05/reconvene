@@ -7,6 +7,7 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.remote.PodRemoteDataSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -63,6 +64,27 @@ class OfflineFirstPodRepository(
         pod.cancelProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem) }
         if (pod.canceled) return
         save { remote.cancelPod(pod, uid) }
+    }
+
+    override suspend fun syncPod(podId: String) {
+        remote.observePod(podId).collect { pod ->
+            pod?.let { podDao.upsertAll(listOf(it.toEntity())) }
+        }
+    }
+
+    override suspend fun setQuickState(podId: String, uid: String, state: QuickState?) {
+        val pod = cachedPod(podId)
+        pod.quickStateProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem) }
+        if (pod.states[uid] == state) return
+        save { remote.setQuickState(pod, uid, state) }
+    }
+
+    override suspend fun setHostNote(podId: String, uid: String, note: String?) {
+        val pod = cachedPod(podId)
+        pod.hostNoteProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem) }
+        val changed = pod.withHostNote(note)
+        if (changed.hostNote == pod.hostNote) return
+        save { remote.setHostNote(pod, uid, changed.hostNote) }
     }
 
     private suspend fun cachedPod(podId: String): Pod =

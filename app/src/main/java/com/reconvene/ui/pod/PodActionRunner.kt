@@ -4,6 +4,7 @@ import com.reconvene.data.auth.SignedInUser
 import com.reconvene.data.auth.asMember
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.repository.PodRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -13,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// Runs join, leave and cancel for a screen's ViewModel. Each pod takes one action at a time, and a
+// Runs join, leave, cancel, quick states and the host note for a screen's ViewModel. Each pod takes one action at a time, and a
 // refusal or a failed request becomes a message for the screen to show.
 class PodActionRunner(
     private val podRepository: PodRepository,
@@ -51,6 +52,16 @@ class PodActionRunner(
         _message.value = PodMessage.CANCELED
     }
 
+    // The chips show the change, so a state doesn't need a message unless it fails.
+    fun setQuickState(podId: String, user: SignedInUser, state: QuickState?) = start(podId) {
+        podRepository.setQuickState(podId, user.uid, state)
+    }
+
+    fun setHostNote(podId: String, user: SignedInUser, note: String) = start(podId) {
+        podRepository.setHostNote(podId, user.uid, note)
+        _message.value = PodMessage.NOTE_SAVED
+    }
+
     // For a screen's own actions, so every message goes through one snackbar.
     fun show(message: PodMessage) {
         _message.value = message
@@ -82,8 +93,8 @@ class PodActionRunner(
         PodActionProblem.FULL -> PodMessage.FULL
         PodActionProblem.CLOSED -> PodMessage.CLOSED
         PodActionProblem.NOT_FOUND -> PodMessage.GONE
-        // Leave shows only to members and Cancel only to the host, so these mean the cached pod
-        // is out of date.
-        PodActionProblem.HOST_CANNOT_LEAVE, PodActionProblem.NOT_HOST -> PodMessage.FAILED
+        // Leave and the quick states show only to members, and Cancel and the note only to the host,
+        // so these mean the cached pod is out of date.
+        PodActionProblem.HOST_CANNOT_LEAVE, PodActionProblem.NOT_HOST, PodActionProblem.NOT_MEMBER -> PodMessage.FAILED
     }
 }

@@ -3,6 +3,7 @@ package com.reconvene.data.local
 import androidx.room.TypeConverter
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.QuickState
 import kotlinx.serialization.json.Json
 import java.time.Instant
 
@@ -32,4 +33,12 @@ class Converters {
     // were merged can say COORDINATE.
     @TypeConverter
     fun nameToMode(value: String): PodMode = PodMode.fromStored(value) ?: PodMode.QUIET
+
+    // Stored by name, and a name this build doesn't know is dropped.
+    @TypeConverter
+    fun statesToJson(value: Map<String, QuickState>): String = Json.encodeToString(value.mapValues { (_, state) -> state.name })
+
+    @TypeConverter
+    fun jsonToStates(value: String): Map<String, QuickState> =
+        Json.decodeFromString<Map<String, String>>(value).mapNotNull { (uid, name) -> QuickState.fromStored(name)?.let { uid to it } }.toMap()
 }

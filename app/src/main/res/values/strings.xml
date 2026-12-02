@@ -63,6 +63,20 @@
     <string name="nearby_open_settings">Open settings</string>
     <string name="pod_detail_open_maps">Open in Maps</string>
     <string name="pod_detail_no_maps">No maps app is installed to show this place.</string>
+    <string name="pod_detail_add_calendar">Add to calendar</string>
+    <string name="pod_detail_no_calendar">No calendar app is installed to add this pod.</string>
+    <string name="pod_state_here">Here</string>
+    <string name="pod_state_late">Running late</string>
+    <string name="pod_state_set_here">I\'m here</string>
+    <string name="pod_state_hint">Shows next to your name for anyone looking at this pod.</string>
+    <string name="pod_note_label">Note from %1$s</string>
+    <string name="pod_note_add">Add a note</string>
+    <string name="pod_note_edit">Edit note</string>
+    <string name="pod_note_dialog_title">Note for everyone</string>
+    <string name="pod_note_field">Note</string>
+    <string name="pod_note_hint">Anyone who can see this pod sees it. Leave it empty to remove it.</string>
+    <string name="pod_note_save">Save</string>
+    <string name="pod_note_saved">Note saved.</string>
     <string name="nearby_locating">Finding you</string>
     <string name="nearby_denied">Location isn\'t allowed, so pods stay in time order. You can allow it in Settings.</string>
     <string name="nearby_unavailable">Couldn\'t find your location. Check that location is on, then try again.</string>
@@ -266,7 +280,7 @@
     <string name="pod_detail_open_group">Open group</string>
 
     <string name="mode_quiet">Quiet</string>
-    <string name="mode_talk">Open to chat</string>
+    <string name="mode_talk">Open to talk</string>
 
     <string name="action_back">Back</string>
     <string name="action_ok">OK</string>

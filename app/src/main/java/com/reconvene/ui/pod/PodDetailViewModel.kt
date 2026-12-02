@@ -15,6 +15,7 @@ import com.reconvene.data.auth.actingUser
 import com.reconvene.data.model.Group
 import com.reconvene.data.model.GroupActionException
 import com.reconvene.data.model.Pod
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.repository.GroupRepository
 import com.reconvene.data.repository.PodRepository
 import com.reconvene.ui.components.minuteTicks
@@ -71,6 +72,7 @@ class PodDetailViewModel(
 
     init {
         refreshPods()
+        followPod()
         if (justCreated) actions.show(PodMessage.CREATED)
     }
 
@@ -114,7 +116,17 @@ class PodDetailViewModel(
         }
     }
 
+    fun setQuickState(state: QuickState?) {
+        viewer.value?.let { actions.setQuickState(podId, it, state) }
+    }
+
+    fun setHostNote(note: String) {
+        viewer.value?.let { actions.setHostNote(podId, it, note) }
+    }
+
     fun mapUnavailable() = actions.show(PodMessage.NO_MAPS_APP)
+
+    fun calendarUnavailable() = actions.show(PodMessage.NO_CALENDAR_APP)
 
     fun messageShown() = actions.messageShown()
 
@@ -130,6 +142,20 @@ class PodDetailViewModel(
                 throw e
             } catch (e: Exception) {
                 RefreshStatus.FAILED
+            }
+        }
+    }
+
+    // While the screen is open, so quick states and the note change as people set them. If the
+    // listener fails, the screen still has the refresh.
+    private fun followPod() {
+        viewModelScope.launch {
+            try {
+                podRepository.syncPod(podId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Unit
             }
         }
     }

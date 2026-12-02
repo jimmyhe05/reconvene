@@ -1,7 +1,13 @@
 package com.reconvene.ui.pod
 
 import android.content.Context
+import android.content.Intent
+import android.provider.CalendarContract
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
@@ -11,6 +17,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -23,6 +30,7 @@ import com.reconvene.data.local.toEntity
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.PodRepository
@@ -95,6 +103,8 @@ class PodDetailScreenTest {
                 PodDetailScreen(onBack = {}, viewModel = viewModel)
             }
         }
+        // The screen also waits on Room's groups, which answer on Room's own threads.
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText(pod.title).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -108,6 +118,91 @@ class PodDetailScreenTest {
 
         composeRule.onNodeWithText(context.getString(R.string.pod_place_walk, place, 4), useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.pod_detail_open_maps)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.pod_detail_add_calendar)).assertDoesNotExist()
+    }
+
+    @Test
+    fun someoneGoingCanAddThePodToTheirCalendar() {
+        var added: Pair<Pod, String>? = null
+        val pod = pod(host = maya, members = listOf(maya, you))
+        composeRule.setContent {
+            ReconveneTheme {
+                PodDetailContent(
+                    uiState = PodDetailUiState.Content(pod, now, viewerUid = you.uid),
+                    onBack = {},
+                    onAddToCalendar = { p, place -> added = p to place },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_detail_add_calendar)).performClick()
+
+        assertEquals(pod to context.getString(R.string.pod_place, "Mugar Library", "2nd floor"), added)
+    }
+
+    @Test
+    fun theCalendarGetsTheTitlePlaceAndTimes() {
+        val pod = pod(host = maya)
+        val intent = calendarIntent(pod, "Mugar Library, 2nd floor")
+
+        assertEquals(Intent.ACTION_INSERT, intent.action)
+        assertEquals(CalendarContract.Events.CONTENT_URI, intent.data)
+        assertEquals("Algorithms exam review", intent.getStringExtra(CalendarContract.Events.TITLE))
+        assertEquals("Mugar Library, 2nd floor", intent.getStringExtra(CalendarContract.Events.EVENT_LOCATION))
+        assertEquals(pod.startsAt.toEpochMilli(), intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0))
+        assertEquals(pod.endsAt.toEpochMilli(), intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, 0))
+    }
+
+    @Test
+    fun someoneGoingMarksThemselvesHereAndItShowsOnTheirRow() {
+        showDetail(running)
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_state_set_here)).performClick()
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_state_here), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun theHostWritesANoteThatShowsAboveWhoIsGoing() {
+        showDetail(running)
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_note_add)).performClick()
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Window table on the left")
+        composeRule.onNodeWithText(context.getString(R.string.pod_note_save)).performClick()
+
+        composeRule.onNodeWithText("Window table on the left", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.pod_note_edit)).assertIsDisplayed()
+    }
+
+    @Test
+    fun whileAChangeIsSendingSaveWaitsWithTheDraftAndTheChipsWait() {
+        var uiState by mutableStateOf(PodDetailUiState.Content(running, now, viewerUid = you.uid))
+        composeRule.setContent {
+            ReconveneTheme {
+                PodDetailContent(uiState = uiState, onBack = {})
+            }
+        }
+        val save = hasText(context.getString(R.string.pod_note_save)) and hasAnyAncestor(isDialog())
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_note_add)).performClick()
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Window table")
+        uiState = uiState.copy(isBusy = true)
+
+        composeRule.onNode(save).assertIsNotEnabled()
+        composeRule.onNodeWithText(context.getString(R.string.pod_state_set_here)).assertIsNotEnabled()
+
+        uiState = uiState.copy(isBusy = false)
+
+        composeRule.onNode(save).assertIsEnabled()
+        composeRule.onNode(hasText("Window table") and hasAnyAncestor(isDialog())).assertExists()
+    }
+
+    @Test
+    fun someoneNotGoingSeesNoStateButtonsOrNoteButton() {
+        showDetail(pod(host = maya, startsIn = Duration.ofMinutes(-10)))
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_state_set_here)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.pod_note_add)).assertDoesNotExist()
     }
 
     @Test
@@ -158,7 +253,7 @@ class PodDetailScreenTest {
         showDetail(running)
         val keepThisGroup = context.getString(R.string.keep_group_action)
 
-        composeRule.onNodeWithText(keepThisGroup).performClick()
+        composeRule.onNodeWithText(keepThisGroup).performScrollTo().performClick()
         composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Algo crew")
         composeRule.onNode(hasText(context.getString(R.string.keep_group_confirm)) and hasAnyAncestor(isDialog()))
             .performClick()
@@ -175,7 +270,7 @@ class PodDetailScreenTest {
     fun aGroupNeedsANameOfAtLeastThreeCharacters() {
         showDetail(running)
 
-        composeRule.onNodeWithText(context.getString(R.string.keep_group_action)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.keep_group_action)).performScrollTo().performClick()
         composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Al")
 
         composeRule.onNode(hasText(context.getString(R.string.keep_group_confirm)) and hasAnyAncestor(isDialog()))
@@ -198,6 +293,11 @@ private class MemoryPodRepository(pod: Pod) : PodRepository {
     override suspend fun leavePod(podId: String, uid: String) = change(podId) { it.withoutMember(uid) }
 
     override suspend fun cancelPod(podId: String, uid: String) = change(podId) { it.copy(canceled = true) }
+
+    override suspend fun setQuickState(podId: String, uid: String, state: QuickState?) =
+        change(podId) { it.withQuickState(uid, state) }
+
+    override suspend fun setHostNote(podId: String, uid: String, note: String?) = change(podId) { it.withHostNote(note) }
 
     private fun change(podId: String, edit: (Pod) -> Pod) =
         pods.update { list -> list.map { if (it.id == podId) edit(it) else it } }

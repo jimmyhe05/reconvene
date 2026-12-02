@@ -8,6 +8,7 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.remote.FakePodRemoteDataSource
 import com.reconvene.data.remote.PodRemoteDataSource
 import com.reconvene.testing.TEST_HOST
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -206,6 +208,85 @@ class OfflineFirstPodRepositoryTest {
         assertTrue(cachedPod("a1").canceled)
         assertEquals(1, remote.cancels)
     }
+
+    @Test
+    fun aMemberSetsTheirQuickStateInRoomAtOnceAndOnTheServer() = runTest {
+        val remote = TestPodRemoteDataSource { listOf(testPod(id = "a1", startsAt = noon)) }
+        val repository = repository(remote)
+        repository.refresh()
+
+        repository.setQuickState("a1", TEST_HOST.uid, QuickState.LATE)
+        assertEquals(QuickState.LATE, cachedPod("a1").stateOf(TEST_HOST.uid))
+
+        repository.setQuickState("a1", TEST_HOST.uid, null)
+        assertEquals(null, cachedPod("a1").stateOf(TEST_HOST.uid))
+        assertEquals(listOf(TEST_HOST.uid to QuickState.LATE, TEST_HOST.uid to null), remote.states)
+    }
+
+    @Test
+    fun aStateOrNoteTheServerRefusesIsNotKept() = runTest {
+        val pod = testPod(id = "a1", startsAt = noon)
+        val remote = TestPodRemoteDataSource { listOf(pod) }
+        val repository = repository(remote)
+        repository.refresh()
+        val ended = pod.copy(endsAt = noon.minusSeconds(60))
+        remote.refuseChange = PodActionException(PodActionProblem.CLOSED, ended)
+
+        val stateError = runCatching { repository.setQuickState("a1", TEST_HOST.uid, QuickState.HERE) }.exceptionOrNull()
+        val noteError = runCatching { repository.setHostNote("a1", TEST_HOST.uid, "Back room") }.exceptionOrNull()
+
+        assertEquals(PodActionProblem.CLOSED, (stateError as PodActionException).problem)
+        assertEquals(PodActionProblem.CLOSED, (noteError as PodActionException).problem)
+        assertEquals(null, cachedPod("a1").stateOf(TEST_HOST.uid))
+        assertEquals(null, cachedPod("a1").hostNote)
+        assertEquals(ended.endsAt, cachedPod("a1").endsAt)
+    }
+
+    @Test
+    fun someoneNotGoingCantSetAState() = runTest {
+        val remote = TestPodRemoteDataSource { listOf(testPod(id = "a1", startsAt = noon)) }
+        val repository = repository(remote)
+        repository.refresh()
+
+        val error = runCatching { repository.setQuickState("a1", terrier.uid, QuickState.HERE) }.exceptionOrNull()
+
+        assertEquals(PodActionProblem.NOT_MEMBER, (error as PodActionException).problem)
+        assertTrue(remote.states.isEmpty())
+    }
+
+    @Test
+    fun onlyTheHostWritesTheNoteTrimmedAndBlankClearsIt() = runTest {
+        val remote = TestPodRemoteDataSource { listOf(testPod(id = "a1", startsAt = noon, members = 2)) }
+        val repository = repository(remote)
+        repository.refresh()
+
+        val error = runCatching { repository.setHostNote("a1", "member-1", "Hi") }.exceptionOrNull()
+        assertEquals(PodActionProblem.NOT_HOST, (error as PodActionException).problem)
+
+        repository.setHostNote("a1", TEST_HOST.uid, "  Window table  ")
+        assertEquals("Window table", cachedPod("a1").hostNote)
+
+        repository.setHostNote("a1", TEST_HOST.uid, " ")
+        assertEquals(null, cachedPod("a1").hostNote)
+        assertEquals(listOf("Window table", null), remote.notes)
+    }
+
+    @Test
+    fun syncCopiesEachServerChangeIntoRoom() = runTest {
+        val pod = testPod(id = "a1", startsAt = noon, members = 2)
+        val remote = TestPodRemoteDataSource { listOf(pod) }
+        val repository = repository(remote)
+        remote.live.value = pod.withQuickState("member-1", QuickState.HERE)
+
+        val sync = backgroundScope.launch { repository.syncPod("a1") }
+        testScheduler.runCurrent()
+        assertEquals(QuickState.HERE, cachedPod("a1").stateOf("member-1"))
+
+        remote.live.value = pod.withHostNote("Back room")
+        testScheduler.runCurrent()
+        assertEquals("Back room", cachedPod("a1").hostNote)
+        sync.cancel()
+    }
 }
 
 private class TestPodRemoteDataSource(private val fetch: () -> List<Pod>) : PodRemoteDataSource {
@@ -232,6 +313,27 @@ private class TestPodRemoteDataSource(private val fetch: () -> List<Pod>) : PodR
     override suspend fun cancelPod(pod: Pod, uid: String): Pod {
         cancels++
         return pod.copy(canceled = true)
+    }
+
+    val live = MutableStateFlow<Pod?>(null)
+
+    override fun observePod(podId: String): Flow<Pod?> = live
+
+    val states = mutableListOf<Pair<String, QuickState?>>()
+    var refuseChange: Exception? = null
+
+    override suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?): Pod {
+        refuseChange?.let { throw it }
+        states += uid to state
+        return pod.withQuickState(uid, state)
+    }
+
+    val notes = mutableListOf<String?>()
+
+    override suspend fun setHostNote(pod: Pod, uid: String, note: String?): Pod {
+        refuseChange?.let { throw it }
+        notes += note
+        return pod.withHostNote(note)
     }
 }
 

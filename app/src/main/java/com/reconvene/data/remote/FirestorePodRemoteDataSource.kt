@@ -11,6 +11,10 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.QuickState
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import java.time.Clock
 import java.util.Date
@@ -91,7 +95,15 @@ class FirestorePodRemoteDataSource(
         if (!latest.hasMember(uid)) {
             latest
         } else {
-            transaction.update(document, FieldPath.of(PodFields.MEMBERS, uid), FieldValue.delete())
+            if (latest.states.containsKey(uid)) {
+                transaction.update(
+                    document,
+                    FieldPath.of(PodFields.MEMBERS, uid), FieldValue.delete(),
+                    FieldPath.of(PodFields.STATES, uid), FieldValue.delete(),
+                )
+            } else {
+                transaction.update(document, FieldPath.of(PodFields.MEMBERS, uid), FieldValue.delete())
+            }
             latest.withoutMember(uid)
         }
     }
@@ -106,6 +118,33 @@ class FirestorePodRemoteDataSource(
             latest.copy(canceled = true)
         }
     }
+
+    override fun observePod(podId: String): Flow<Pod?> = callbackFlow {
+        val registration = pods.document(podId).addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            // A snapshot from Firestore's own cache can be older than Room's copy, so only the server's counts.
+            if (snapshot == null || snapshot.metadata.isFromCache) return@addSnapshotListener
+            trySend(snapshot.data?.let { data -> podFromFirestore(podId, data) })
+        }
+        awaitClose { registration.remove() }
+    }
+
+    override suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?): Pod =
+        changePod(pod.id) { transaction, document, latest ->
+            latest.quickStateProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem, latest) }
+            transaction.update(document, FieldPath.of(PodFields.STATES, uid), state?.name ?: FieldValue.delete())
+            latest.withQuickState(uid, state)
+        }
+
+    override suspend fun setHostNote(pod: Pod, uid: String, note: String?): Pod =
+        changePod(pod.id) { transaction, document, latest ->
+            latest.hostNoteProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem, latest) }
+            transaction.update(document, PodFields.HOST_NOTE, note ?: FieldValue.delete())
+            latest.withHostNote(note)
+        }
 
     // Transactions need the network; offline this fails instead of queueing.
     private suspend fun changePod(

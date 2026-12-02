@@ -4,6 +4,7 @@ import com.google.firebase.Timestamp
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.QuickState
 import java.time.Instant
 import java.util.Date
 
@@ -28,9 +29,16 @@ object PodFields {
     // The group that scheduled the pod, or null for a pod someone made in Discover. Pods made before
     // groups could schedule don't have the field.
     const val GROUP_ID = "groupId"
+
+    // Uid to a QuickState name, so each person changes only their own key. Missing until someone sets one.
+    const val STATES = "states"
+
+    // Missing until the host writes one.
+    const val HOST_NOTE = "hostNote"
 }
 
 // The document id is the pod id, so it is not repeated as a field. Firestore stores a Date as a timestamp.
+// A new pod has no states or note, and the rules for creating one don't allow them.
 fun Pod.toFirestore(): Map<String, Any?> = mapOf(
     PodFields.TITLE to title,
     PodFields.COURSE to course,
@@ -71,6 +79,13 @@ fun podFromFirestore(id: String, data: Map<String, Any?>): Pod? {
         mode = mode,
         canceled = data[PodFields.CANCELED] as? Boolean ?: false,
         groupId = data[PodFields.GROUP_ID] as? String,
+        states = (data[PodFields.STATES] as? Map<*, *>)
+            ?.mapNotNull { (uid, name) ->
+                if (uid is String && name is String) QuickState.fromStored(name)?.let { state -> uid to state } else null
+            }
+            ?.toMap()
+            .orEmpty(),
+        hostNote = data[PodFields.HOST_NOTE] as? String,
     )
 }
 

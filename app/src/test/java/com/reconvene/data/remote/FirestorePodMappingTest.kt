@@ -2,6 +2,7 @@ package com.reconvene.data.remote
 
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.QuickState
 import com.reconvene.testing.testPod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,7 +44,7 @@ class FirestorePodMappingTest {
     }
 
     @Test
-    fun anOlderOkayToCoordinatePodIsOpenToChat() {
+    fun anOlderOkayToCoordinatePodIsOpenToTalk() {
         val data = testPod(id = "a1", startsAt = noon).toFirestore() + (PodFields.MODE to "COORDINATE")
 
         assertEquals(PodMode.TALK, podFromFirestore("a1", data)!!.mode)
@@ -84,5 +85,26 @@ class FirestorePodMappingTest {
         assertEquals(scheduled, podFromFirestore("a1", scheduled.toFirestore()))
         assertNull(testPod(id = "a1", startsAt = noon).toFirestore()[PodFields.GROUP_ID])
         assertNull(podFromFirestore("a1", scheduled.toFirestore() - PodFields.GROUP_ID)!!.groupId)
+    }
+
+    @Test
+    fun statesAndTheNoteAreReadAndUnknownStatesAreSkipped() {
+        val data = testPod(id = "a1", startsAt = noon).toFirestore() + mapOf(
+            PodFields.STATES to mapOf("host" to "HERE", "zed" to "LATE", "abe" to "ASLEEP"),
+            PodFields.HOST_NOTE to "Window table",
+        )
+
+        val pod = podFromFirestore("a1", data)!!
+
+        assertEquals(mapOf("host" to QuickState.HERE, "zed" to QuickState.LATE), pod.states)
+        assertEquals("Window table", pod.hostNote)
+    }
+
+    @Test
+    fun aNewPodSendsNoStatesOrNote() {
+        val data = testPod(id = "a1", startsAt = noon).withQuickState("host", QuickState.HERE).withHostNote("Hi").toFirestore()
+
+        assertFalse(PodFields.STATES in data)
+        assertFalse(PodFields.HOST_NOTE in data)
     }
 }

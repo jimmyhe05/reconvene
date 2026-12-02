@@ -3,6 +3,7 @@ package com.reconvene.ui.pod
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import com.reconvene.R
 import com.reconvene.data.location.mapLink
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.QuickState
 import com.reconvene.data.remote.samplePods
 import com.reconvene.ui.components.EmptyState
 import com.reconvene.ui.components.Initials
@@ -86,11 +88,20 @@ fun PodDetailScreen(
         onUndoLeave = viewModel::undoLeave,
         onCancel = viewModel::cancel,
         onKeep = viewModel::keep,
+        onSetQuickState = viewModel::setQuickState,
+        onSaveNote = viewModel::setHostNote,
         onOpenMaps = { pod ->
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pod.mapLink())))
             } catch (e: ActivityNotFoundException) {
                 viewModel.mapUnavailable()
+            }
+        },
+        onAddToCalendar = { pod, place ->
+            try {
+                context.startActivity(calendarIntent(pod, place))
+            } catch (e: ActivityNotFoundException) {
+                viewModel.calendarUnavailable()
             }
         },
         message = message,
@@ -112,7 +123,10 @@ fun PodDetailContent(
     onUndoLeave: () -> Unit = {},
     onCancel: () -> Unit = {},
     onKeep: (name: String) -> Unit = {},
+    onSetQuickState: (QuickState?) -> Unit = {},
+    onSaveNote: (String) -> Unit = {},
     onOpenMaps: (Pod) -> Unit = {},
+    onAddToCalendar: (pod: Pod, place: String) -> Unit = { _, _ -> },
     message: PodMessage? = null,
     onMessageShown: () -> Unit = {},
     onOpenGroup: (groupId: String) -> Unit = {},
@@ -172,7 +186,18 @@ fun PodDetailContent(
                         },
                     )
                 }
-                is PodDetailUiState.Content -> PodDetails(uiState, onJoin, onLeave, onCancel, onKeep, onOpenGroup) { onOpenMaps(uiState.pod) }
+                is PodDetailUiState.Content -> PodDetails(
+                    uiState = uiState,
+                    onJoin = onJoin,
+                    onLeave = onLeave,
+                    onCancel = onCancel,
+                    onKeep = onKeep,
+                    onSetQuickState = onSetQuickState,
+                    onSaveNote = onSaveNote,
+                    onOpenGroup = onOpenGroup,
+                    onOpenMaps = { onOpenMaps(uiState.pod) },
+                    onAddToCalendar = { place -> onAddToCalendar(uiState.pod, place) },
+                )
             }
             SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         }
@@ -208,10 +233,14 @@ private fun PodDetails(
     onLeave: () -> Unit,
     onCancel: () -> Unit,
     onKeep: (name: String) -> Unit,
+    onSetQuickState: (QuickState?) -> Unit,
+    onSaveNote: (String) -> Unit,
     onOpenGroup: (groupId: String) -> Unit,
     onOpenMaps: () -> Unit,
+    onAddToCalendar: (place: String) -> Unit,
 ) {
     val pod = uiState.pod
+    val place = stringResource(R.string.pod_place, pod.building, pod.meetingPoint)
     Column(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -237,24 +266,20 @@ private fun PodDetails(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Detail(stringResource(R.string.pod_detail_when), podTimeText(pod, uiState.now, withEnd = true))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val place = stringResource(R.string.pod_place, pod.building, pod.meetingPoint)
+                    Detail(stringResource(R.string.pod_detail_when), podTimeText(pod, uiState.now, withEnd = true))
+                    if (uiState.canAddToCalendar) {
+                        IconTextButton(R.drawable.ic_calendar, stringResource(R.string.pod_detail_add_calendar)) {
+                            onAddToCalendar(place)
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Detail(
                         label = stringResource(R.string.pod_detail_where),
                         value = uiState.walkMinutes?.let { stringResource(R.string.pod_place_walk, place, it) } ?: place,
                     )
-                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onOpenMaps) {
-                        Icon(
-                            painterResource(R.drawable.ic_pin),
-                            contentDescription = null,
-                            modifier = Modifier.size(ButtonDefaults.IconSize),
-                        )
-                        Text(
-                            text = stringResource(R.string.pod_detail_open_maps),
-                            modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
-                        )
-                    }
+                    IconTextButton(R.drawable.ic_pin, stringResource(R.string.pod_detail_open_maps), onOpenMaps)
                 }
                 Detail(
                     label = stringResource(R.string.pod_detail_vibe),
@@ -263,7 +288,8 @@ private fun PodDetails(
                 )
                 uiState.fromGroup?.let { FromGroupDetail(it, onOpenGroup) }
             }
-            WhoIsGoing(pod, uiState.viewerUid)
+            HostNoteSection(pod, canEdit = uiState.canEditNote, isBusy = uiState.isBusy, onSave = onSaveNote)
+            WhoIsGoing(uiState, onSetQuickState)
             if (uiState.keep != KeepOption.HIDDEN) {
                 KeepGroupSection(pod, isKeeping = uiState.keep == KeepOption.KEEPING, onKeep = onKeep)
             }
@@ -295,6 +321,14 @@ private fun FromGroupDetail(group: FromGroup, onOpenGroup: (groupId: String) -> 
 }
 
 @Composable
+private fun IconTextButton(@DrawableRes icon: Int, text: String, onClick: () -> Unit) {
+    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onClick) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Text(text = text, modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
+    }
+}
+
+@Composable
 private fun Detail(label: String, value: String, hint: String? = null) {
     Column(
         modifier = Modifier.semantics(mergeDescendants = true) {},
@@ -307,7 +341,8 @@ private fun Detail(label: String, value: String, hint: String? = null) {
 }
 
 @Composable
-private fun WhoIsGoing(pod: Pod, viewerUid: String?) {
+private fun WhoIsGoing(uiState: PodDetailUiState.Content, onSetQuickState: (QuickState?) -> Unit) {
+    val pod = uiState.pod
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -323,16 +358,22 @@ private fun WhoIsGoing(pod: Pod, viewerUid: String?) {
                 color = ReconveneTheme.colors.inkMuted,
             )
         }
+        if (uiState.canSetQuickState) QuickStateChips(uiState.myState, enabled = !uiState.isBusy, onSet = onSetQuickState)
         pod.members.forEach { member ->
             key(member.uid) {
-                MemberRow(member, isHost = member.uid == pod.hostUid, isYou = member.uid == viewerUid)
+                MemberRow(
+                    member = member,
+                    state = pod.stateOf(member.uid),
+                    isHost = member.uid == pod.hostUid,
+                    isYou = member.uid == uiState.viewerUid,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun MemberRow(member: PodMember, isHost: Boolean, isYou: Boolean) {
+private fun MemberRow(member: PodMember, state: QuickState?, isHost: Boolean, isYou: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -342,7 +383,10 @@ private fun MemberRow(member: PodMember, isHost: Boolean, isYou: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Initials(member.name)
-        Text(member.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(member.name, style = MaterialTheme.typography.bodyLarge)
+            state?.let { Tag(stringResource(it.labelRes), accent = it == QuickState.HERE) }
+        }
         if (isYou) Tag(stringResource(R.string.pod_detail_you))
         if (isHost) Tag(stringResource(R.string.pod_detail_host), accent = true)
     }
