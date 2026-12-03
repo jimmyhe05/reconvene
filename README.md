@@ -155,16 +155,16 @@ and publishing the security rules.
 ```
 
 - **Unit tests** (`app/src/test`) cover the pod and group rules, the @bu.edu check, Firestore document
-  mapping, the repositories' sync and error handling, and the Discover, Create and Profile ViewModels.
+  mapping, the repositories' sync and error handling, settings, reminders, and the ViewModels.
 - **Instrumented tests** (`app/src/androidTest`) cover the Room DAOs against an in-memory database and
   every screen with Compose UI tests, including state kept across rotation.
-- **Accessibility**: `AccessibilityAuditTest` runs Google's Accessibility Test Framework on every screen in
-  light and dark, and fails on a missing label, a touch target that's too small or text with too little
+- **Accessibility**: `AccessibilityAuditTest` runs Google's Accessibility Test Framework on the main screens
+  in light and dark, and fails on a missing label, a touch target that's too small or text with too little
   contrast. Screens were also checked by hand on a 320dp-wide phone at 2x text.
-- **CI** ([`.github/workflows`](.github/workflows)) builds the app and runs the unit tests on every pull
-  request and every push to `main`.
-- **Security rules** were tested against the Firestore emulator before publishing; see
-  [`firebase/README.md`](firebase/README.md).
+- **Security rules** are tested on the Firestore emulator with the tests in
+  [`firebase/rules-test`](firebase/rules-test); see [`firebase/README.md`](firebase/README.md).
+- **CI** ([`.github/workflows`](.github/workflows)) builds the app and runs the unit tests and lint on every
+  pull request and every push to `main`. The instrumented and rules tests are run by hand.
 
 Note that `connectedDebugAndroidTest` uninstalls the app when it finishes, which signs you out on that device.
 
@@ -174,6 +174,9 @@ Note that `connectedDebugAndroidTest` uninstalls the app when it finishes, which
 - A pod stores its host's and members' Google display names and Firebase user ids, nothing else about them.
   Location is read on the phone only when someone taps Nearest first, to show walking times; it is
   never stored or sent.
+- A group stores its members' names and ids, its chat and its proposals. Only its members can read the chat.
+  Members can report a message, which only the reporter and we (in the Firebase console) can read, and
+  block someone. Cached groups and chat leave the phone on sign-out.
 - Quick states and the host's note are stored on the pod, so any signed-in BU user who can see the pod
   can see them. Leaving a pod clears the leaver's state. Add to calendar hands the pod to the phone's
   calendar app; Reconvene doesn't read or write the calendar itself.
@@ -187,10 +190,10 @@ Note that `connectedDebugAndroidTest` uninstalls the app when it finishes, which
 ## Generative AI use
 
 - We used Claude Code (Anthropic) as a pair programmer to help write and review code, tests and docs,
-  and Codex to review each pull request.
+  and Codex to review most pull requests.
 - We designed each feature ourselves, and read, tested and reviewed every change before merging. CI
   must pass on every pull request.
-- We keep a log of each material AI suggestion: whether we kept or rejected it, and why.
+- We keep a log of AI suggestions, with whether we kept or rejected each one and why.
 
 ## Outside resources and licenses
 
