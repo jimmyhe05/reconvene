@@ -199,8 +199,10 @@ Note that `connectedDebugAndroidTest` uninstalls the app when it finishes, which
 
 - Fonts: [IBM Plex Sans and IBM Plex Mono](https://github.com/IBM/plex), under the SIL Open Font
   License 1.1. The license text is in [`licenses/`](licenses).
-- Libraries: AndroidX, Jetpack Compose, Room, Kotlin coroutines and kotlinx.serialization (Apache 2.0),
-  and the Firebase Android SDKs (Apache 2.0), pulled in through Gradle.
-- Icons and the design system follow our own Study Pod prototype.
-  <!-- TODO before committing: Jimmy to confirm the icons in res/drawable are our own drawings, not from an icon set. -->
-
+- Icons: the users and back icons match [Lucide](https://lucide.dev) (ISC License), and the alert icon closely
+  follows [Feather](https://feathericons.com) (MIT License), which Lucide is based on. Both license texts are
+  in [`licenses/Lucide-LICENSE.txt`](licenses/Lucide-LICENSE.txt). The other icons and the design system
+  follow our own Study Pod prototype.
+- Libraries, pulled in through Gradle: AndroidX and Jetpack Compose (including Room, DataStore, WorkManager
+  and Credential Manager), Kotlin coroutines, kotlinx.serialization and Cloud Firestore are under the Apache
+  License 2.0. Firebase Auth and the Google ID library are under the Android Software Development Kit License.
