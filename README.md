@@ -3,18 +3,28 @@
 *Study together, all semester.*
 
 Reconvene is an Android app for Boston University students. You post a study pod (a short, in-person
-study session at a building on campus), and other BU students find it and join. It is our final project
-for CS 501 (Mobile Application Development) in Fall 2026.
+study session at a building on campus), and other BU students find it and join. If it goes well, the host
+keeps the pod as a group that chats and plans its next session for the rest of the semester. It is our
+final project for CS 501 (Mobile Application Development) in Fall 2026.
 
 ## Status
 
-This is the app as of Update 2 (November 24, 2026). It is not feature-complete yet.
+This is the app for our final submission (December 8, 2026).
 
 | | Features |
 |---|---|
 | **Done** | Sign in with a verified @bu.edu Google account. Discover upcoming and ongoing pods, grouped by day, with search, filters and walking times. Create a pod for 2 to 50 people, with suggested buildings and meeting points. Join and leave a pod; the host can cancel it. On a pod, the people going can mark themselves Here or Running late, the host can leave a one-line note, and both update live while the pod is open; a pod you're going to can be added to your calendar. Groups: the pod's host keeps it as a group for the semester, with invites, group chat, and proposing, voting on and scheduling the next session, which then shows on the group's Plan; members can report a message and block someone. A Members tab lists who's in the group with the host marked; members can leave, and the host can hand the role to another member (leaving once they accept) or disband the group. Profile shows this semester's pods, hours and groups, the next pod, an appearance choice (follow the phone, light or dark), reminders before a pod starts (15, 30 or 60 minutes ahead, off by default), blocked people and advice on meeting safely. Pods and groups stay readable offline. App data is left out of backups and device transfer. |
 | **Next (after Dec 8)** | A group invite link, so groups can grow past the pod they came from, then breakout pods for different topics within one group session. |
-| **Deferred** | Deleting an account from the app, a board for asks and offers, matching people by courses and free time, push notifications from the server. |
+| **Deferred** | A shared study timer on a pod, deleting an account from the app, a board for asks and offers, matching people by courses and free time, push notifications from the server. |
+
+### Known limitations
+
+- The semester is fixed to fall 2026: after December 19, 2026, groups are read-only and no pod can be
+  kept as one. Three unit tests marked `@Ignore` show what breaks next semester.
+- A group can only shrink: the people invited are the ones in the pod it was kept from.
+- A session a group schedules is a public pod, so other BU students can see it on Discover and join.
+- Blocking someone hides their messages for you only. They stay in the group and still see yours.
+- A reminder can arrive a few minutes late when the phone is dozing.
 
 ## Team
 
@@ -31,56 +41,65 @@ The app follows MVVM with a single source of truth on the device. Screens never 
 directly: they show what Room has, and the repository keeps Room in sync with Firestore.
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph UI["UI (Jetpack Compose)"]
-        D[Discover]
-        C[Create pod]
-        P[Profile]
+        Screens["Discover, Create, Pod, Groups, Group, Profile"]
     end
     subgraph VM["ViewModels"]
-        DVM[DiscoverViewModel]
-        CVM[CreatePodViewModel]
-        PVM[ProfileViewModel]
+        VMs["One per screen, exposing a StateFlow"]
     end
     subgraph Data["Data layer"]
-        R[OfflineFirstPodRepository]
-        A[FirebaseAuthRepository]
-        Room[(Room<br/>source of truth)]
+        PR[OfflineFirstPodRepository]
+        GR[OfflineFirstGroupRepository]
+        AR[FirebaseAuthRepository]
+        LR[DeviceLocationRepository]
+        SR[DataStoreSettingsRepository]
+        Room[("Room<br/>pods, groups, chat")]
     end
     subgraph Firebase
-        FS[(Cloud Firestore<br/>+ security rules)]
+        FS[("Cloud Firestore<br/>+ security rules")]
         FA[Firebase Auth]
     end
-    CM[Credential Manager<br/>Google sign-in]
+    subgraph Phone
+        CM["Credential Manager<br/>Google sign-in"]
+        Loc[Location]
+        DS[(DataStore)]
+        WM["WorkManager<br/>pod reminders"]
+    end
 
-    D --> DVM
-    C --> CVM
-    P --> PVM
-    DVM -- StateFlow --> D
-    CVM -- StateFlow --> C
-    PVM -- StateFlow --> P
-    DVM --> R
-    CVM --> R
-    DVM --> A
-    CVM --> A
-    PVM --> A
-    R <--> Room
-    R <--> FS
-    A --> FA
-    PVM --> CM
+    VMs -- UI state --> Screens
+    Screens -- events --> VMs
+    VMs --> PR & GR & AR & LR & SR
+    PR <--> Room
+    GR <--> Room
+    PR <--> FS
+    GR <--> FS
+    AR --> FA
+    LR --> Loc
+    SR <--> DS
+    Screens -- Profile --> CM
+    AC[AppContainer] -- "user, pods, reminder setting" --> WM
 ```
 
 - **Reading pods.** Discover collects a Room `Flow`. A refresh fetches pods that haven't ended from
   Firestore and upserts them into Room, so the list updates on its own and still shows cached pods offline.
+  An open pod also has a live listener, so quick states and the host's note change as people set them.
 - **Creating a pod** saves it to Room first and then hands it to Firestore, which queues the write until
   the network is back.
 - **Joining, leaving and canceling** run as Firestore transactions against the server's copy of the pod
   (someone else may have taken the last spot). Room changes only after the server agrees.
+- **Groups and chat** use live Firestore listeners that write into Room, and the screens read Room. A message
+  is saved as sending first, queues offline, and can be retried if the server refuses it. Keeping a pod,
+  invites, proposals, votes and scheduling are transactions.
+- **Reminders** are worked out from the user, the pods in Room and the setting in DataStore, then handed to
+  WorkManager as one job per pod.
+- **Signing out** deletes cached groups and chat from the phone.
 - **Who may do what** is enforced twice: in the app, and in [`firebase/firestore.rules`](firebase/firestore.rules),
-  which only lets verified @bu.edu users read pods and limits each user to adding or removing themselves.
+  which only lets verified @bu.edu users read pods, limits each user to adding or removing themselves, and
+  keeps a group and its chat to the people in it.
 
 Dependencies are wired by hand in [`AppContainer`](app/src/main/java/com/reconvene/AppContainer.kt). Without
-Firebase settings it swaps in sample pods and turns sign-in off, so the app builds and runs anywhere.
+Firebase settings it swaps in sample pods and groups and turns sign-in off, so the app builds and runs anywhere.
 
 ### Code layout
 
@@ -92,16 +111,19 @@ All code is under `app/src/main/java/com/reconvene/`.
 | `data/local` | Room database, entities, DAOs and type converters |
 | `data/remote` | Firestore data source, document mapping, and the sample-data fakes for pods and groups |
 | `data/repository` | `OfflineFirstPodRepository` and `OfflineFirstGroupRepository`, which sync Room with the remote |
+| `data/location` | The phone's location for walking times, and the list of campus buildings |
+| `data/reminders` | Which pods to remind about, the WorkManager scheduling and the notification |
+| `data/settings` | Appearance and reminder settings in DataStore |
 | `data/auth` | Firebase Auth repository and the @bu.edu account check |
-| `ui/discover`, `ui/create`, `ui/profile`, `ui/groups` | One screen per package, each with its ViewModel and UI state |
+| `ui/discover`, `ui/create`, `ui/pod`, `ui/groups`, `ui/group`, `ui/profile` | The screens, with their ViewModels and UI state |
 | `ui/navigation` | Type-safe routes and the bottom navigation tabs |
 | `ui/theme`, `ui/components` | Colors, type, shapes and shared composables |
 
 ### Tech stack
 
 Kotlin, Jetpack Compose with Material 3, Navigation Compose, ViewModel with `StateFlow`, Kotlin coroutines
-and Flow, Room, Cloud Firestore, Firebase Auth, Credential Manager with Sign in with Google, and
-kotlinx.serialization. Versions are in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
+and Flow, Room, DataStore, WorkManager, Cloud Firestore, Firebase Auth, Credential Manager with Sign in with
+Google, and kotlinx.serialization. Versions are in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 
 ## Build and run
 
@@ -118,7 +140,7 @@ Or open the folder in Android Studio and run the `app` configuration. Building f
 the Android SDK: Android Studio writes its location to `local.properties` when it opens the project, or set
 `ANDROID_HOME`.
 
-A fresh clone builds and runs without any Firebase setup. The app then shows sample pods, sign-in is
+A fresh clone builds and runs without any Firebase setup. The app then shows sample pods and groups, sign-in is
 turned off, and you create and join pods as a local "You". Nothing leaves the device.
 
 To use the real backend with BU sign-in, follow [`firebase/README.md`](firebase/README.md). It walks through
@@ -133,16 +155,16 @@ and publishing the security rules.
 ```
 
 - **Unit tests** (`app/src/test`) cover the pod and group rules, the @bu.edu check, Firestore document
-  mapping, the repositories' sync and error handling, and the Discover, Create and Profile ViewModels.
+  mapping, the repositories' sync and error handling, settings, reminders, and the ViewModels.
 - **Instrumented tests** (`app/src/androidTest`) cover the Room DAOs against an in-memory database and
   every screen with Compose UI tests, including state kept across rotation.
-- **Accessibility**: `AccessibilityAuditTest` runs Google's Accessibility Test Framework on every screen in
-  light and dark, and fails on a missing label, a touch target that's too small or text with too little
+- **Accessibility**: `AccessibilityAuditTest` runs Google's Accessibility Test Framework on the main screens
+  in light and dark, and fails on a missing label, a touch target that's too small or text with too little
   contrast. Screens were also checked by hand on a 320dp-wide phone at 2x text.
-- **CI** ([`.github/workflows`](.github/workflows)) builds the app and runs the unit tests on every pull
-  request and every push to `main`.
-- **Security rules** were tested against the Firestore emulator before publishing; see
-  [`firebase/README.md`](firebase/README.md).
+- **Security rules** are tested on the Firestore emulator with the tests in
+  [`firebase/rules-test`](firebase/rules-test); see [`firebase/README.md`](firebase/README.md).
+- **CI** ([`.github/workflows`](.github/workflows)) builds the app and runs the unit tests and lint on every
+  pull request and every push to `main`. The instrumented and rules tests are run by hand.
 
 Note that `connectedDebugAndroidTest` uninstalls the app when it finishes, which signs you out on that device.
 
@@ -152,6 +174,9 @@ Note that `connectedDebugAndroidTest` uninstalls the app when it finishes, which
 - A pod stores its host's and members' Google display names and Firebase user ids, nothing else about them.
   Location is read on the phone only when someone taps Nearest first, to show walking times; it is
   never stored or sent.
+- A group stores its members' names and ids, its chat and its proposals. Only its members can read the chat.
+  Members can report a message, which only the reporter and we (in the Firebase console) can read, and
+  block someone. Cached groups and chat leave the phone on sign-out.
 - Quick states and the host's note are stored on the pod, so any signed-in BU user who can see the pod
   can see them. Leaving a pod clears the leaver's state. Add to calendar hands the pod to the phone's
   calendar app; Reconvene doesn't read or write the calendar itself.
@@ -165,17 +190,19 @@ Note that `connectedDebugAndroidTest` uninstalls the app when it finishes, which
 ## Generative AI use
 
 - We used Claude Code (Anthropic) as a pair programmer to help write and review code, tests and docs,
-  and Codex to review each pull request.
+  and Codex to review most pull requests.
 - We designed each feature ourselves, and read, tested and reviewed every change before merging. CI
   must pass on every pull request.
-- We keep a log of each material AI suggestion: whether we kept or rejected it, and why.
+- We keep a log of AI suggestions, with whether we kept or rejected each one and why.
 
 ## Outside resources and licenses
 
 - Fonts: [IBM Plex Sans and IBM Plex Mono](https://github.com/IBM/plex), under the SIL Open Font
   License 1.1. The license text is in [`licenses/`](licenses).
-- Libraries: AndroidX, Jetpack Compose, Room, Kotlin coroutines and kotlinx.serialization (Apache 2.0),
-  and the Firebase Android SDKs (Apache 2.0), pulled in through Gradle.
-- Icons and the design system follow our own Study Pod prototype.
-  <!-- TODO before committing: Jimmy to confirm the icons in res/drawable are our own drawings, not from an icon set. -->
-
+- Icons: the users and back icons match [Lucide](https://lucide.dev) (ISC License), and the alert icon closely
+  follows [Feather](https://feathericons.com) (MIT License), which Lucide is based on. Both license texts are
+  in [`licenses/Lucide-LICENSE.txt`](licenses/Lucide-LICENSE.txt). The other icons and the design system
+  follow our own Study Pod prototype.
+- Libraries, pulled in through Gradle: AndroidX and Jetpack Compose (including Room, DataStore, WorkManager
+  and Credential Manager), Kotlin coroutines, kotlinx.serialization and Cloud Firestore are under the Apache
+  License 2.0. Firebase Auth and the Google ID library are under the Android Software Development Kit License.
