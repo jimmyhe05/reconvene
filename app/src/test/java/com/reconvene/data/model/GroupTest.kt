@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -71,6 +72,24 @@ class GroupTest {
         )
         val afterSemester = testPod(startsAt = SEMESTER_END, members = 2)
         assertEquals(GroupProblem.ARCHIVED, afterSemester.keepProblem(TEST_HOST.uid, "Study group", SEMESTER_END))
+    }
+
+    @Ignore("Semester dates are fixed to fall 2026")
+    @Test
+    fun aPodCanBeKeptNextSemester() {
+        val spring = Instant.parse("2027-02-10T19:00:00Z")
+        val running = testPod(startsAt = spring.minus(Duration.ofMinutes(10)), members = 2)
+
+        assertNull(running.keepProblem(TEST_HOST.uid, "Study group", spring))
+    }
+
+    @Ignore("Semester dates are fixed to fall 2026")
+    @Test
+    fun aGroupKeptNextSemesterIsNotReadOnly() {
+        val spring = Instant.parse("2027-02-10T19:00:00Z")
+        val kept = testPod(startsAt = spring.minus(Duration.ofMinutes(10)), members = 2).toNewGroup("Study group")
+
+        assertNull(kept.messageProblem(TEST_HOST.uid, spring))
     }
 
     @Test

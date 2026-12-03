@@ -5,6 +5,7 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.testing.testPod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Ignore
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -32,6 +33,16 @@ class SemesterRecordTest {
             Duration.between(hostedByMe.startsAt, hostedByMe.endsAt) + Duration.between(joined.startsAt, joined.endsAt),
             record.studied,
         )
+    }
+
+    @Ignore("Semester dates are fixed to fall 2026")
+    @Test
+    fun lastFallsPodsDoNotCountNextSemester() {
+        val spring = Instant.parse("2027-02-10T19:00:00Z")
+        val lastFall = testPod(id = "fall", startsAt = Instant.parse("2026-10-15T16:00:00Z")).withMember(me)
+        val thisSpring = testPod(id = "spring", startsAt = spring.minusSeconds(24 * hour)).withMember(me)
+
+        assertEquals(1, semesterRecord(listOf(lastFall, thisSpring), emptyList(), me.uid, spring).pods)
     }
 
     @Test
