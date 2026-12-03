@@ -19,11 +19,11 @@ This is the app for our final submission (December 8, 2026).
 
 ### Known limitations
 
-- The semester is fixed to fall 2026: groups become read-only on December 19, and none can be kept after
-  that. Three unit tests marked `@Ignore` show what breaks next semester.
+- The semester is fixed to fall 2026: after December 19, 2026, groups are read-only and no pod can be
+  kept as one. Three unit tests marked `@Ignore` show what breaks next semester.
 - A group can only shrink: the people invited are the ones in the pod it was kept from.
 - A session a group schedules is a public pod, so other BU students can see it on Discover and join.
-- Blocking someone hides their messages on your phone only.
+- Blocking someone hides their messages for you only. They stay in the group and still see yours.
 - A reminder can arrive a few minutes late when the phone is dozing.
 
 ## Team
