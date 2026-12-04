@@ -51,7 +51,8 @@ service cloud.firestore {
                                        || isLeave(resource.data, request.resource.data)
                                        || isCancel(resource.data, request.resource.data)
                                        || isSetQuickState(resource.data, request.resource.data)
-                                       || isSetHostNote(resource.data, request.resource.data));
+                                       || isSetHostNote(resource.data, request.resource.data)
+                                       || isSetTimer(resource.data, request.resource.data));
       allow delete: if false;
     }
 
@@ -200,6 +201,24 @@ service cloud.firestore {
         && (!('hostNote' in after) || (after.hostNote is string && after.hostNote.size() <= 140))
         && before.canceled == false
         && request.time < before.endsAt;
+    }
+
+    // Only the host starts, replaces or stops the study timer, and only while the pod is happening.
+    // startedAt must be the server's time, so every phone counts down from the same moment.
+    function isSetTimer(before, after) {
+      let fields = ['kind', 'minutes', 'startedAt'];
+      let timer = after.get('timer', null);
+      return after.diff(before).affectedKeys().hasOnly(['timer'])
+        && request.auth.uid == before.hostUid
+        && before.canceled == false
+        && request.time >= before.startsAt
+        && request.time < before.endsAt
+        && (timer == null
+            || (timer is map
+                && timer.keys().hasOnly(fields) && timer.keys().hasAll(fields)
+                && timer.kind in ['FOCUS', 'BREAK']
+                && timer.minutes is int && timer.minutes >= 1 && timer.minutes <= 120
+                && timer.startedAt == request.time));
     }
 
     // Only canceled changes, from false to true, by the host, before the end.
