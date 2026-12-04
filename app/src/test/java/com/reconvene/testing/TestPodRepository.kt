@@ -2,13 +2,16 @@ package com.reconvene.testing
 
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import com.reconvene.data.repository.PodRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.IOException
+import java.time.Clock
 
 // A repository whose refresh waits until the test calls finishRefresh or failRefresh, so tests
 // can see the screen while it loads.
@@ -60,6 +63,11 @@ class TestPodRepository : PodRepository {
 
     var stateError: Exception? = null
 
+    var timerError: Exception? = null
+
+    // Where startTimer reads the start time.
+    var timerClock: Clock = Clock.systemUTC()
+
     override suspend fun setQuickState(podId: String, uid: String, state: QuickState?) {
         stateError?.let { throw it }
         cachedPods.value = cachedPods.value.map { if (it.id == podId) it.withQuickState(uid, state) else it }
@@ -67,6 +75,16 @@ class TestPodRepository : PodRepository {
 
     override suspend fun setHostNote(podId: String, uid: String, note: String?) {
         cachedPods.value = cachedPods.value.map { if (it.id == podId) it.withHostNote(note) else it }
+    }
+
+    override suspend fun startTimer(podId: String, uid: String, kind: TimerKind, minutes: Int) {
+        timerError?.let { throw it }
+        cachedPods.value = cachedPods.value.map { if (it.id == podId) it.withTimer(PodTimer(kind, minutes, timerClock.instant())) else it }
+    }
+
+    override suspend fun stopTimer(podId: String, uid: String) {
+        timerError?.let { throw it }
+        cachedPods.value = cachedPods.value.map { if (it.id == podId) it.withTimer(null) else it }
     }
 
     var syncs = 0

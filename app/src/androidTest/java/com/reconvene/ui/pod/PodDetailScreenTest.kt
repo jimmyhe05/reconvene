@@ -30,7 +30,9 @@ import com.reconvene.data.local.toEntity
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.PodRepository
@@ -97,7 +99,7 @@ class PodDetailScreenTest {
     private fun showDetail(pod: Pod) {
         // Keeping a group reads the pod from Room.
         runBlocking { database.podDao().upsertAll(listOf(pod.toEntity())) }
-        val viewModel = PodDetailViewModel(pod.id, MemoryPodRepository(pod), groupRepository, UnavailableAuthRepository, clock)
+        val viewModel = PodDetailViewModel(pod.id, MemoryPodRepository(pod, clock), groupRepository, UnavailableAuthRepository, clock)
         composeRule.setContent {
             ReconveneTheme {
                 PodDetailScreen(onBack = {}, viewModel = viewModel)
@@ -279,7 +281,7 @@ class PodDetailScreenTest {
 }
 
 // Applies join, leave and cancel straight away, the way the server would accept them.
-private class MemoryPodRepository(pod: Pod) : PodRepository {
+private class MemoryPodRepository(pod: Pod, private val clock: Clock) : PodRepository {
     private val pods = MutableStateFlow(listOf(pod))
 
     override fun observePods(): Flow<List<Pod>> = pods
@@ -298,6 +300,11 @@ private class MemoryPodRepository(pod: Pod) : PodRepository {
         change(podId) { it.withQuickState(uid, state) }
 
     override suspend fun setHostNote(podId: String, uid: String, note: String?) = change(podId) { it.withHostNote(note) }
+
+    override suspend fun startTimer(podId: String, uid: String, kind: TimerKind, minutes: Int) =
+        change(podId) { it.withTimer(PodTimer(kind, minutes, clock.instant())) }
+
+    override suspend fun stopTimer(podId: String, uid: String) = change(podId) { it.withTimer(null) }
 
     private fun change(podId: String, edit: (Pod) -> Pod) =
         pods.update { list -> list.map { if (it.id == podId) edit(it) else it } }
