@@ -162,9 +162,9 @@ class ProfileViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         assertEquals(ReminderLead.OFF, viewModel.uiState.value.reminderLead)
 
-        viewModel.setReminderLead(ReminderLead.MINUTES_30)
+        viewModel.setReminderLead(ReminderLead(40))
 
-        assertEquals(ReminderLead.MINUTES_30, viewModel.uiState.value.reminderLead)
+        assertEquals(ReminderLead(40), viewModel.uiState.value.reminderLead)
     }
 
     @Test

@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -34,18 +36,23 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -58,6 +65,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -67,7 +76,9 @@ import com.reconvene.R
 import com.reconvene.data.auth.SignedInUser
 import com.reconvene.data.reminders.ReminderNotifications
 import com.reconvene.data.settings.Appearance
+import com.reconvene.data.settings.REMINDER_LEAD_MINUTES
 import com.reconvene.data.settings.ReminderLead
+import com.reconvene.data.settings.parseReminderMinutes
 import com.reconvene.ui.discover.PodCard
 import com.reconvene.ui.theme.ReconveneTheme
 import com.reconvene.ui.theme.TimeStyles
@@ -86,12 +97,13 @@ fun ProfileScreen(
     val scope = rememberCoroutineScope()
     // Turning reminders on asks for permission to notify (Android 13 and up). The choice is saved only
     // if the app can notify; otherwise Profile says where to turn notifications on.
-    var askingFor by rememberSaveable { mutableStateOf<ReminderLead?>(null) }
+    // The minutes waiting on the answer, kept as a number so it survives rotation.
+    var askingFor by rememberSaveable { mutableStateOf<Int?>(null) }
     var remindersBlocked by rememberSaveable { mutableStateOf(false) }
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val lead = askingFor
+        val minutes = askingFor
         askingFor = null
-        if (granted && lead != null) viewModel.setReminderLead(lead) else remindersBlocked = true
+        if (granted && minutes != null) viewModel.setReminderLead(ReminderLead(minutes)) else remindersBlocked = true
     }
     val onReminderChange: (ReminderLead) -> Unit = { lead ->
         remindersBlocked = false
@@ -99,7 +111,7 @@ fun ProfileScreen(
             lead == ReminderLead.OFF || ReminderNotifications.canNotify(context) -> viewModel.setReminderLead(lead)
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED -> {
-                askingFor = lead
+                askingFor = lead.minutes
                 askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             // Allowed, but notifications for the app are switched off in the phone's settings.
@@ -195,7 +207,7 @@ private fun SignedIn(
     )
     SettingRow(
         label = stringResource(R.string.profile_reminders),
-        value = stringResource(uiState.reminderLead.labelRes),
+        value = reminderLeadLabel(uiState.reminderLead),
         onClick = { choosingReminder = true },
     )
     if (remindersBlocked) {
@@ -243,14 +255,10 @@ private fun SignedIn(
         )
     }
     if (choosingReminder) {
-        ChoiceDialog(
-            title = stringResource(R.string.profile_reminders),
-            message = stringResource(R.string.profile_reminders_explained),
-            options = ReminderLead.entries,
+        ReminderDialog(
             current = uiState.reminderLead,
-            label = { it.labelRes },
-            onChoose = {
-                actions.onReminderChange(it)
+            onChoose = { lead ->
+                actions.onReminderChange(lead)
                 choosingReminder = false
             },
             onDismiss = { choosingReminder = false },
@@ -422,20 +430,7 @@ private fun <T> ChoiceDialog(
                     )
                 }
                 options.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .selectable(selected = option == current, role = Role.RadioButton) { onChoose(option) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = option == current, onClick = null)
-                        Text(
-                            text = stringResource(label(option)),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 12.dp),
-                        )
-                    }
+                    RadioRow(text = stringResource(label(option)), selected = option == current, onClick = { onChoose(option) })
                 }
             }
         },
@@ -445,13 +440,112 @@ private fun <T> ChoiceDialog(
     )
 }
 
-private val ReminderLead.labelRes: Int
-    get() = when (this) {
-        ReminderLead.OFF -> R.string.reminder_off
-        ReminderLead.MINUTES_15 -> R.string.reminder_15
-        ReminderLead.MINUTES_30 -> R.string.reminder_30
-        ReminderLead.HOUR_1 -> R.string.reminder_60
+// Off, the presets, and the current time too when it was typed in earlier, shortest first. Other
+// opens a field for any number of minutes, saved with Save (or Done on the keyboard) once it's valid.
+@Composable
+private fun ReminderDialog(current: ReminderLead, onChoose: (ReminderLead) -> Unit, onDismiss: () -> Unit) {
+    val options = mutableListOf(ReminderLead.OFF)
+    options.addAll(ReminderLead.PRESETS)
+    if (current !in options) options.add(current)
+    options.sortBy { option -> option.minutes }
+    var typing by rememberSaveable { mutableStateOf(false) }
+    var typed by rememberSaveable { mutableStateOf("") }
+    val typedMinutes = parseReminderMinutes(typed)
+    val saveTyped = {
+        if (typedMinutes != null) onChoose(ReminderLead(typedMinutes))
     }
+    val field = remember { FocusRequester() }
+    LaunchedEffect(typing) {
+        if (typing) field.requestFocus()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.profile_reminders)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = stringResource(R.string.profile_reminders_explained),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                Column(Modifier.selectableGroup()) {
+                    options.forEach { option ->
+                        RadioRow(
+                            text = reminderLeadLabel(option),
+                            selected = !typing && option == current,
+                            onClick = { onChoose(option) },
+                        )
+                    }
+                    RadioRow(text = stringResource(R.string.reminder_other), selected = typing, onClick = { typing = true })
+                }
+                if (typing) {
+                    val showError = typed.isNotBlank() && typedMinutes == null
+                    val first = REMINDER_LEAD_MINUTES.first
+                    val last = REMINDER_LEAD_MINUTES.last
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { text -> typed = text },
+                        label = { Text(stringResource(R.string.reminder_other_field)) },
+                        supportingText = {
+                            if (showError) {
+                                Text(stringResource(R.string.reminder_other_invalid, first, last))
+                            } else {
+                                Text(stringResource(R.string.reminder_other_hint, first, last))
+                            }
+                        },
+                        isError = showError,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { saveTyped() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .focusRequester(field),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (typing) {
+                TextButton(onClick = saveTyped, enabled = typedMinutes != null) { Text(stringResource(R.string.action_save)) }
+            } else {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
+        dismissButton = {
+            if (typing) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun RadioRow(text: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(text = text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+    }
+}
+
+// "10 min before", "1 hour before", "1 h 30 min before" or "Off".
+@Composable
+private fun reminderLeadLabel(lead: ReminderLead): String {
+    val minutes = lead.minutes
+    if (minutes <= 0) return stringResource(R.string.reminder_off)
+    if (minutes < 60) return pluralStringResource(R.plurals.reminder_minutes_before, minutes, minutes)
+    val hours = minutes / 60
+    val rest = minutes % 60
+    if (rest == 0) return pluralStringResource(R.plurals.reminder_hours_before, hours, hours)
+    return stringResource(R.string.reminder_hours_minutes_before, hours, rest)
+}
 
 private val Appearance.labelRes: Int
     get() = when (this) {

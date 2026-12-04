@@ -1,14 +1,20 @@
 package com.reconvene.ui.profile
 
 import android.content.Context
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.reconvene.R
@@ -30,8 +36,11 @@ class ProfileContentTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun string(@StringRes id: Int): String =
-        ApplicationProvider.getApplicationContext<Context>().getString(id)
+    private fun string(@StringRes id: Int, vararg args: Any): String =
+        ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
+
+    private fun plural(@PluralsRes id: Int, count: Int): String =
+        ApplicationProvider.getApplicationContext<Context>().resources.getQuantityString(id, count, count)
 
     @Test
     fun signedOutShowsTheFullEmailHintNextToSignIn() {
@@ -109,7 +118,7 @@ class ProfileContentTest {
         composeRule.setContent {
             ReconveneTheme {
                 ProfileContent(
-                    uiState = ProfileUiState(isAvailable = true, user = terrier, reminderLead = ReminderLead.MINUTES_15),
+                    uiState = ProfileUiState(isAvailable = true, user = terrier, reminderLead = ReminderLead(10)),
                     onSignIn = {},
                     onSignOut = {},
                     remindersBlocked = true,
@@ -118,14 +127,46 @@ class ProfileContentTest {
             }
         }
 
-        composeRule.onNodeWithText(string(R.string.reminder_15)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.profile_reminders_blocked)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.reminder_minutes_before, 10)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.profile_reminders_blocked)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.nearby_open_settings)).performScrollTo().performClick()
         assertTrue(openedSettings)
         composeRule.onNodeWithText(string(R.string.profile_reminders)).performScrollTo().performClick()
         composeRule.onNodeWithText(string(R.string.profile_reminders_explained)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.reminder_60)).performClick()
-        assertEquals(ReminderLead.HOUR_1, chosen)
+        composeRule.onNodeWithText(plural(R.plurals.reminder_hours_before, 1)).performScrollTo().performClick()
+        assertEquals(ReminderLead(60), chosen)
+    }
+
+    @Test
+    fun otherTakesATypedNumberOfMinutes() {
+        var chosen: ReminderLead? = null
+        composeRule.setContent {
+            ReconveneTheme {
+                ProfileContent(
+                    uiState = ProfileUiState(isAvailable = true, user = terrier, reminderLead = ReminderLead(95)),
+                    onSignIn = {},
+                    onSignOut = {},
+                    actions = ProfileActions(onReminderChange = { chosen = it }),
+                )
+            }
+        }
+        val save = string(R.string.action_save)
+
+        // A time typed in earlier reads in hours and minutes.
+        composeRule.onNodeWithText(string(R.string.reminder_hours_minutes_before, 1, 35))
+            .performScrollTo()
+            .performClick()
+        composeRule.onNodeWithText(string(R.string.reminder_other)).performScrollTo().performClick()
+        composeRule.onNodeWithText(save).assertIsNotEnabled()
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("0")
+        composeRule.onNodeWithText(string(R.string.reminder_other_invalid, 1, 1440)).assertIsDisplayed()
+        composeRule.onNodeWithText(save).assertIsNotEnabled()
+        assertEquals(null, chosen)
+
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("45")
+        composeRule.onNodeWithText(save).assertIsEnabled().performClick()
+        assertEquals(ReminderLead(45), chosen)
     }
 
     @Test

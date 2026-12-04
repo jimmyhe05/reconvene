@@ -18,10 +18,19 @@ class PodRemindersTest {
         val soon = testPod(id = "soon", startsAt = now.plusSeconds(3600)).withMember(me)
         val later = testPod(id = "later", startsAt = now.plusSeconds(5 * 3600)).withMember(me)
 
-        val reminders = remindersFor(listOf(later, soon), me.uid, ReminderLead.MINUTES_15, now)
+        val reminders = remindersFor(listOf(later, soon), me.uid, ReminderLead(15), now)
 
         assertEquals(listOf("soon", "later"), reminders.map { it.podId })
         assertEquals(soon.startsAt.minusSeconds(15 * 60), reminders.first().remindAt)
+    }
+
+    @Test
+    fun usesATypedInLeadTime() {
+        val pod = testPod(id = "a", startsAt = now.plusSeconds(3 * 3600)).withMember(me)
+
+        val reminders = remindersFor(listOf(pod), me.uid, ReminderLead(95), now)
+
+        assertEquals(pod.startsAt.minusSeconds(95 * 60), reminders.single().remindAt)
     }
 
     @Test
@@ -31,7 +40,7 @@ class PodRemindersTest {
         val inTenMinutes = testPod(id = "c", startsAt = now.plusSeconds(600)).withMember(me)
         val running = testPod(id = "d", startsAt = now.minusSeconds(600)).withMember(me)
 
-        assertTrue(remindersFor(listOf(notMine, canceled, inTenMinutes, running), me.uid, ReminderLead.MINUTES_15, now).isEmpty())
+        assertTrue(remindersFor(listOf(notMine, canceled, inTenMinutes, running), me.uid, ReminderLead(15), now).isEmpty())
     }
 
     @Test
@@ -39,6 +48,6 @@ class PodRemindersTest {
         val pod = testPod(id = "a", startsAt = now.plusSeconds(3600)).withMember(me)
 
         assertTrue(remindersFor(listOf(pod), me.uid, ReminderLead.OFF, now).isEmpty())
-        assertTrue(remindersFor(listOf(pod), null, ReminderLead.HOUR_1, now).isEmpty())
+        assertTrue(remindersFor(listOf(pod), null, ReminderLead(60), now).isEmpty())
     }
 }
