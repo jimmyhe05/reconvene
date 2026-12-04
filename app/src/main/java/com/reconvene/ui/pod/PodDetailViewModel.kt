@@ -16,6 +16,7 @@ import com.reconvene.data.model.Group
 import com.reconvene.data.model.GroupActionException
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import com.reconvene.data.repository.GroupRepository
 import com.reconvene.data.repository.PodRepository
 import com.reconvene.ui.components.minuteTicks
@@ -122,6 +123,16 @@ class PodDetailViewModel(
 
     fun setHostNote(note: String) {
         viewer.value?.let { actions.setHostNote(podId, it, note) }
+    }
+
+    fun startTimer(kind: TimerKind, minutes: Int) {
+        val user = viewer.value ?: return
+        actions.startTimer(podId, user, kind, minutes)
+    }
+
+    fun stopTimer() {
+        val user = viewer.value ?: return
+        actions.stopTimer(podId, user)
     }
 
     fun mapUnavailable() = actions.show(PodMessage.NO_MAPS_APP)

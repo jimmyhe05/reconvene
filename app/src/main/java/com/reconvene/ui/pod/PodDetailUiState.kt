@@ -39,6 +39,14 @@ sealed interface PodDetailUiState {
         val canEditNote: Boolean
             get() = viewerUid == pod.hostUid && isStillOn
 
+        // The study timer shows to the people going while the pod is happening.
+        val showsTimer: Boolean
+            get() = viewerUid != null && pod.hasMember(viewerUid) && pod.timerOpen(now)
+
+        // Only the host starts and stops it.
+        val canRunTimer: Boolean
+            get() = viewerUid != null && pod.timerProblem(viewerUid, now) == null
+
         private val isStillOn: Boolean
             get() = pod.timing(now).let { it == PodTiming.UPCOMING || it == PodTiming.ONGOING }
     }
