@@ -230,9 +230,18 @@ service cloud.firestore {
         && request.time < before.endsAt;
     }
 
-    // Groups are read-only after the end of Dec 19, 2026 in Boston (SEMESTER_END in Group.kt).
+    // When the semester request.time is in ends, as semesterAt() in Semester.kt works it out. Semesters
+    // end with May 15, Aug 31 and Dec 19 in Boston, which is 4, 4 and 5 hours behind UTC on those nights.
+    // A group kept now becomes read-only then.
     function semesterEnd() {
-      return timestamp.value(1797742800000);
+      let year = request.time.year();
+      let springEnd = timestamp.date(year, 5, 16) + duration.value(4, 'h');
+      let summerEnd = timestamp.date(year, 9, 1) + duration.value(4, 'h');
+      let fallEnd = timestamp.date(year, 12, 20) + duration.value(5, 'h');
+      return request.time < springEnd ? springEnd
+        : request.time < summerEnd ? summerEnd
+        : request.time < fallEnd ? fallEnd
+        : timestamp.date(year + 1, 5, 16) + duration.value(4, 'h');
     }
 
     function isOpen(group) {
@@ -291,7 +300,6 @@ service cloud.firestore {
         && group.access.size() == pod.members.size()
         && group.handover == null
         && group.archivesAt == semesterEnd()
-        && request.time < semesterEnd()
         && group.disbanded == false;
     }
 
