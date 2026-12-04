@@ -378,6 +378,20 @@
     <string name="reminder_15">15 min before</string>
     <string name="reminder_30">30 min before</string>
     <string name="reminder_60">1 hour before</string>
+    <plurals name="reminder_minutes_before">
+        <item quantity="one">%d min before</item>
+        <item quantity="other">%d min before</item>
+    </plurals>
+    <plurals name="reminder_hours_before">
+        <item quantity="one">%d hour before</item>
+        <item quantity="other">%d hours before</item>
+    </plurals>
+    <string name="reminder_hours_minutes_before">%1$d h %2$d min before</string>
+    <string name="reminder_other">Other</string>
+    <string name="reminder_other_field">Minutes before</string>
+    <string name="reminder_other_hint">From %1$d to %2$d</string>
+    <string name="reminder_other_invalid">Enter a whole number of minutes from %1$d to %2$d.</string>
+    <string name="action_save">Save</string>
     <string name="appearance_system">Follow phone</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>
