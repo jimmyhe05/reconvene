@@ -1,6 +1,7 @@
 package com.reconvene.ui.profile
 
 import android.content.Context
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -32,6 +33,9 @@ class ProfileContentTest {
 
     private fun string(@StringRes id: Int): String =
         ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+    private fun plural(@PluralsRes id: Int, count: Int): String =
+        ApplicationProvider.getApplicationContext<Context>().resources.getQuantityString(id, count, count)
 
     @Test
     fun signedOutShowsTheFullEmailHintNextToSignIn() {
@@ -109,7 +113,7 @@ class ProfileContentTest {
         composeRule.setContent {
             ReconveneTheme {
                 ProfileContent(
-                    uiState = ProfileUiState(isAvailable = true, user = terrier, reminderLead = ReminderLead.MINUTES_15),
+                    uiState = ProfileUiState(isAvailable = true, user = terrier, reminderLead = ReminderLead(10)),
                     onSignIn = {},
                     onSignOut = {},
                     remindersBlocked = true,
@@ -118,14 +122,14 @@ class ProfileContentTest {
             }
         }
 
-        composeRule.onNodeWithText(string(R.string.reminder_15)).assertIsDisplayed()
+        composeRule.onNodeWithText(plural(R.plurals.reminder_minutes_before, 10)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.profile_reminders_blocked)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.nearby_open_settings)).performScrollTo().performClick()
         assertTrue(openedSettings)
         composeRule.onNodeWithText(string(R.string.profile_reminders)).performScrollTo().performClick()
         composeRule.onNodeWithText(string(R.string.profile_reminders_explained)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.reminder_60)).performClick()
-        assertEquals(ReminderLead.HOUR_1, chosen)
+        composeRule.onNodeWithText(plural(R.plurals.reminder_hours_before, 1)).performClick()
+        assertEquals(ReminderLead(60), chosen)
     }
 
     @Test

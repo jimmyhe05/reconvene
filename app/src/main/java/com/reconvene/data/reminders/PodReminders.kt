@@ -29,7 +29,7 @@ fun remindersFor(pods: List<Pod>, uid: String?, lead: ReminderLead, now: Instant
                 building = pod.building,
                 meetingPoint = pod.meetingPoint,
                 startsAt = pod.startsAt,
-                remindAt = pod.startsAt.minus(Duration.ofMinutes(lead.minutes)),
+                remindAt = pod.startsAt.minus(Duration.ofMinutes(lead.minutes.toLong())),
             )
         }
         .filter { reminder -> reminder.remindAt > now }
