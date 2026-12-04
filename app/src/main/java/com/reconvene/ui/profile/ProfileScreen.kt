@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -34,18 +36,23 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -58,6 +65,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -67,7 +76,9 @@ import com.reconvene.R
 import com.reconvene.data.auth.SignedInUser
 import com.reconvene.data.reminders.ReminderNotifications
 import com.reconvene.data.settings.Appearance
+import com.reconvene.data.settings.REMINDER_LEAD_MINUTES
 import com.reconvene.data.settings.ReminderLead
+import com.reconvene.data.settings.parseReminderMinutes
 import com.reconvene.ui.discover.PodCard
 import com.reconvene.ui.theme.ReconveneTheme
 import com.reconvene.ui.theme.TimeStyles
@@ -429,31 +440,83 @@ private fun <T> ChoiceDialog(
     )
 }
 
-// Off, the presets, and the current time too when it was typed in earlier, shortest first.
+// Off, the presets, and the current time too when it was typed in earlier, shortest first. Other
+// opens a field for any number of minutes, saved with Save (or Done on the keyboard) once it's valid.
 @Composable
 private fun ReminderDialog(current: ReminderLead, onChoose: (ReminderLead) -> Unit, onDismiss: () -> Unit) {
     val options = mutableListOf(ReminderLead.OFF)
     options.addAll(ReminderLead.PRESETS)
     if (current !in options) options.add(current)
     options.sortBy { option -> option.minutes }
+    var typing by rememberSaveable { mutableStateOf(false) }
+    var typed by rememberSaveable { mutableStateOf("") }
+    val typedMinutes = parseReminderMinutes(typed)
+    val saveTyped = {
+        if (typedMinutes != null) onChoose(ReminderLead(typedMinutes))
+    }
+    val field = remember { FocusRequester() }
+    LaunchedEffect(typing) {
+        if (typing) field.requestFocus()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.profile_reminders)) },
         text = {
-            Column(Modifier.selectableGroup()) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     text = stringResource(R.string.profile_reminders_explained),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
-                options.forEach { option ->
-                    RadioRow(text = reminderLeadLabel(option), selected = option == current, onClick = { onChoose(option) })
+                Column(Modifier.selectableGroup()) {
+                    options.forEach { option ->
+                        RadioRow(
+                            text = reminderLeadLabel(option),
+                            selected = !typing && option == current,
+                            onClick = { onChoose(option) },
+                        )
+                    }
+                    RadioRow(text = stringResource(R.string.reminder_other), selected = typing, onClick = { typing = true })
+                }
+                if (typing) {
+                    val showError = typed.isNotBlank() && typedMinutes == null
+                    val first = REMINDER_LEAD_MINUTES.first
+                    val last = REMINDER_LEAD_MINUTES.last
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { text -> typed = text },
+                        label = { Text(stringResource(R.string.reminder_other_field)) },
+                        supportingText = {
+                            if (showError) {
+                                Text(stringResource(R.string.reminder_other_invalid, first, last))
+                            } else {
+                                Text(stringResource(R.string.reminder_other_hint, first, last))
+                            }
+                        },
+                        isError = showError,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { saveTyped() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .focusRequester(field),
+                    )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            if (typing) {
+                TextButton(onClick = saveTyped, enabled = typedMinutes != null) { Text(stringResource(R.string.action_save)) }
+            } else {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
+        dismissButton = {
+            if (typing) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            }
         },
     )
 }
