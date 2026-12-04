@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
+import java.time.Instant
 
 class PodDetailViewModel(
     private val podId: String,
@@ -134,6 +135,9 @@ class PodDetailViewModel(
         val user = viewer.value ?: return
         actions.stopTimer(podId, user)
     }
+
+    // The study timer reads this every second while it runs.
+    fun currentTime(): Instant = clock.instant()
 
     fun mapUnavailable() = actions.show(PodMessage.NO_MAPS_APP)
 
