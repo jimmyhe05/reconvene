@@ -46,7 +46,7 @@ class SemesterRecordTest {
     @Test
     fun countsGroupsTheUserIsInButNotInvitesOrDisbanded() {
         val host = PodMember("host", "Host")
-        val mine = Group(id = "g1", name = "Mine", course = null, fromPodId = "g1", hostUid = host.uid, members = listOf(host, me))
+        val mine = Group(id = "g1", name = "Mine", course = null, fromPodId = "g1", hostUid = host.uid, members = listOf(host, me), archivesAt = Instant.parse("2026-12-20T05:00:00Z"))
         val invite = mine.copy(id = "g2", members = listOf(host), invited = listOf(me))
         val gone = mine.copy(id = "g3", disbanded = true)
 

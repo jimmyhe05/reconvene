@@ -72,7 +72,7 @@ class FirestoreGroupRemoteDataSource(
             ?: throw GroupActionException(GroupProblem.NOT_FOUND)
         if (get(groupDocument).exists()) throw GroupActionException(GroupProblem.ALREADY_KEPT)
         pod.keepProblem(group.hostUid, group.name, clock.instant())?.let { problem -> throw GroupActionException(problem) }
-        val saved = pod.toNewGroup(group.name)
+        val saved = pod.toNewGroup(group.name, clock.instant())
         set(groupDocument, saved.toNewFirestoreGroup())
         saved
     }

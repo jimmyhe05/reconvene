@@ -6,7 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -14,6 +13,9 @@ import java.time.Instant
 class GroupTest {
 
     private val now = Instant.parse("2026-11-16T15:00:00Z")
+
+    // The end of Dec 19, 2026 in Boston, when fall 2026 ends.
+    private val fallEnd = Instant.parse("2026-12-20T05:00:00Z")
     private val ana = PodMember("ana", "Ana")
     private val ben = PodMember("ben", "Ben")
     private val cal = PodMember("cal", "Cal")
@@ -26,6 +28,7 @@ class GroupTest {
         hostUid = TEST_HOST.uid,
         members = listOf(TEST_HOST, ana, ben),
         invited = listOf(cal),
+        archivesAt = fallEnd,
     )
 
     private fun proposal(by: String = ana.uid) = SessionProposal(
@@ -46,13 +49,14 @@ class GroupTest {
         assertEquals(GroupProblem.BAD_NAME, pod.keepProblem(TEST_HOST.uid, "  A ", now))
         assertNull(pod.keepProblem(TEST_HOST.uid, "Study group", now))
 
-        val kept = pod.toNewGroup(name = "  Study group ")
+        val kept = pod.toNewGroup(name = "  Study group ", now = now)
         assertEquals("Study group", kept.name)
         assertEquals(pod.id, kept.id)
         assertEquals(pod.id, kept.fromPodId)
         assertEquals(listOf(TEST_HOST), kept.members)
         assertEquals(listOf("member-1", "member-2"), kept.invited.map { it.uid })
         assertEquals(3, kept.size)
+        assertEquals(fallEnd, kept.archivesAt)
     }
 
     @Test
@@ -70,11 +74,8 @@ class GroupTest {
             GroupProblem.NOBODY_TO_INVITE,
             testPod(startsAt = now, members = 1).keepProblem(TEST_HOST.uid, "Study group", now),
         )
-        val afterSemester = testPod(startsAt = SEMESTER_END, members = 2)
-        assertEquals(GroupProblem.ARCHIVED, afterSemester.keepProblem(TEST_HOST.uid, "Study group", SEMESTER_END))
     }
 
-    @Ignore("Semester dates are fixed to fall 2026")
     @Test
     fun aPodCanBeKeptNextSemester() {
         val spring = Instant.parse("2027-02-10T19:00:00Z")
@@ -83,13 +84,14 @@ class GroupTest {
         assertNull(running.keepProblem(TEST_HOST.uid, "Study group", spring))
     }
 
-    @Ignore("Semester dates are fixed to fall 2026")
     @Test
     fun aGroupKeptNextSemesterIsNotReadOnly() {
         val spring = Instant.parse("2027-02-10T19:00:00Z")
-        val kept = testPod(startsAt = spring.minus(Duration.ofMinutes(10)), members = 2).toNewGroup("Study group")
+        val kept = testPod(startsAt = spring.minus(Duration.ofMinutes(10)), members = 2).toNewGroup("Study group", spring)
 
         assertNull(kept.messageProblem(TEST_HOST.uid, spring))
+        // Spring 2027 ends with May 15 in Boston.
+        assertEquals(Instant.parse("2027-05-16T04:00:00Z"), kept.archivesAt)
     }
 
     @Test
@@ -97,7 +99,7 @@ class GroupTest {
         val pod = testPod(startsAt = now, capacity = GROUP_SIZE_MAX, members = GROUP_SIZE_MAX)
 
         assertNull(pod.keepProblem(TEST_HOST.uid, "Big review", now))
-        assertEquals(GROUP_SIZE_MAX, pod.toNewGroup("Big review").size)
+        assertEquals(GROUP_SIZE_MAX, pod.toNewGroup("Big review", now).size)
     }
 
     @Test
@@ -163,8 +165,8 @@ class GroupTest {
     @Test
     fun afterTheSemesterTheGroupIsReadOnly() {
         assertFalse(group.isReadOnly(now))
-        assertEquals(GroupProblem.ARCHIVED, group.messageProblem(ana.uid, SEMESTER_END))
-        assertEquals(GroupProblem.ARCHIVED, group.respondProblem(cal.uid, SEMESTER_END))
+        assertEquals(GroupProblem.ARCHIVED, group.messageProblem(ana.uid, fallEnd))
+        assertEquals(GroupProblem.ARCHIVED, group.respondProblem(cal.uid, fallEnd))
     }
 
     @Test
