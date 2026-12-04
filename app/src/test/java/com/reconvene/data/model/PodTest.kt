@@ -97,4 +97,35 @@ class PodTest {
         assertEquals(HOST_NOTE_MAX, pod.withHostNote("x".repeat(200)).hostNote!!.length)
         assertNull(pod.withHostNote("Back room").withHostNote("   ").hostNote)
     }
+
+    @Test
+    fun onlyTheHostRunsTheTimerAndOnlyWhileThePodIsOn() {
+        assertEquals(PodActionProblem.NOT_HOST, pod.timerProblem("member-1", start))
+        assertEquals(PodActionProblem.CLOSED, pod.timerProblem("host", start.minusSeconds(1)))
+        assertEquals(PodActionProblem.CLOSED, pod.timerProblem("host", start.plus(Duration.ofMinutes(60))))
+        assertEquals(PodActionProblem.CLOSED, pod.copy(canceled = true).timerProblem("host", start))
+        assertNull(pod.timerProblem("host", start))
+    }
+
+    @Test
+    fun aTimerCountsDownFromItsStartAndStopsAtZero() {
+        val timer = PodTimer(TimerKind.FOCUS, minutes = 25, startedAt = start)
+
+        assertEquals(start.plus(Duration.ofMinutes(25)), timer.endsAt)
+        assertEquals(Duration.ofMinutes(15), timer.remaining(start.plus(Duration.ofMinutes(10))))
+        assertFalse(timer.isDone(start.plus(Duration.ofMinutes(10))))
+        assertEquals(Duration.ZERO, timer.remaining(start.plus(Duration.ofMinutes(30))))
+        assertTrue(timer.isDone(start.plus(Duration.ofMinutes(25))))
+    }
+
+    @Test
+    fun aNewTimerReplacesTheOldAndNullStopsIt() {
+        val focus = PodTimer(TimerKind.FOCUS, minutes = 25, startedAt = start)
+        val rest = PodTimer(TimerKind.BREAK, minutes = 5, startedAt = start.plus(Duration.ofMinutes(25)))
+
+        assertEquals(rest, pod.withTimer(focus).withTimer(rest).timer)
+        assertNull(pod.withTimer(focus).withTimer(null).timer)
+        assertEquals(TimerKind.BREAK, TimerKind.fromStored("BREAK"))
+        assertNull(TimerKind.fromStored("NAP"))
+    }
 }

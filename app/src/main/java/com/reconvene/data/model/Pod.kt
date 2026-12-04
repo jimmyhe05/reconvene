@@ -16,6 +16,9 @@ const val HOST_NOTE_MAX = 140
 // How long before the start the people going can say they're here or running late.
 val QUICK_STATE_LEAD: Duration = Duration.ofHours(1)
 
+// Longest study timer. firebase/firestore.rules checks the same limit.
+const val TIMER_MINUTES_MAX = 120
+
 @Serializable
 data class PodMember(val uid: String, val name: String)
 
@@ -40,6 +43,8 @@ data class Pod(
     val states: Map<String, QuickState> = emptyMap(),
     // One line from the host to everyone, such as which table.
     val hostNote: String? = null,
+    // The study timer the host started, or null when none is set.
+    val timer: PodTimer? = null,
 ) {
     val memberNames: List<String>
         get() = members.map { member -> member.name }
@@ -95,6 +100,16 @@ data class Pod(
         else -> null
     }
 
+    // Whether the host can start or stop the timer: only while the pod is happening.
+    fun timerOpen(now: Instant): Boolean = !canceled && now >= startsAt && now < endsAt
+
+    // Why this user can't start or stop the timer now, or null if they can.
+    fun timerProblem(uid: String, now: Instant): PodActionProblem? = when {
+        hostUid != uid -> PodActionProblem.NOT_HOST
+        !timerOpen(now) -> PodActionProblem.CLOSED
+        else -> null
+    }
+
     fun withMember(member: PodMember): Pod =
         if (hasMember(member.uid)) this else copy(members = members + member)
 
@@ -110,6 +125,41 @@ data class Pod(
     // Trimmed, and a blank note clears it.
     fun withHostNote(note: String?): Pod =
         copy(hostNote = note?.trim()?.take(HOST_NOTE_MAX)?.ifEmpty { null })
+
+    // null stops the timer.
+    fun withTimer(timer: PodTimer?): Pod = copy(timer = timer)
+}
+
+// A block of study or a break that everyone going counts down together. The server sets startedAt,
+// so every phone counts from the same moment.
+data class PodTimer(val kind: TimerKind, val minutes: Int, val startedAt: Instant) {
+    val endsAt: Instant
+        get() = startedAt.plus(Duration.ofMinutes(minutes.toLong()))
+
+    // Never below zero.
+    fun remaining(now: Instant): Duration {
+        val left = Duration.between(now, endsAt)
+        if (left.isNegative) return Duration.ZERO
+        return left
+    }
+
+    fun isDone(now: Instant): Boolean = now >= endsAt
+
+    companion object {
+        // The lengths the host can pick, in minutes.
+        val FOCUS_CHOICES = listOf(25, 50)
+        val BREAK_CHOICES = listOf(5, 10)
+    }
+}
+
+enum class TimerKind {
+    FOCUS,
+    BREAK,
+    ;
+
+    companion object {
+        fun fromStored(name: String): TimerKind? = entries.firstOrNull { kind -> kind.name == name }
+    }
 }
 
 // HERE is "Here" and LATE is "Running late".
