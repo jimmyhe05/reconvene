@@ -8,7 +8,9 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import com.reconvene.data.remote.FakePodRemoteDataSource
 import com.reconvene.data.remote.PodRemoteDataSource
 import com.reconvene.testing.TEST_HOST
@@ -272,6 +274,58 @@ class OfflineFirstPodRepositoryTest {
     }
 
     @Test
+    fun theHostStartsAndStopsTheTimerWhileThePodIsOn() = runTest {
+        val now = clock.instant()
+        val remote = TestPodRemoteDataSource { listOf(testPod(id = "a1", startsAt = now.minusSeconds(600), members = 2)) }
+        val repository = repository(remote)
+        repository.refresh()
+
+        repository.startTimer("a1", TEST_HOST.uid, TimerKind.FOCUS, 25)
+        assertEquals(PodTimer(TimerKind.FOCUS, 25, now), cachedPod("a1").timer)
+
+        repository.stopTimer("a1", TEST_HOST.uid)
+        assertEquals(null, cachedPod("a1").timer)
+
+        // Stopping when nothing is running doesn't ask the server.
+        repository.stopTimer("a1", TEST_HOST.uid)
+        assertEquals(listOf(PodTimer(TimerKind.FOCUS, 25, now), null), remote.timers)
+    }
+
+    @Test
+    fun theTimerIsOnlyTheHostsAndOnlyWhileThePodIsOn() = runTest {
+        val now = clock.instant()
+        val remote = TestPodRemoteDataSource {
+            listOf(testPod(id = "on", startsAt = now.minusSeconds(600), members = 2), testPod(id = "later", startsAt = noon))
+        }
+        val repository = repository(remote)
+        repository.refresh()
+
+        val notHost = runCatching { repository.startTimer("on", "member-1", TimerKind.FOCUS, 25) }.exceptionOrNull()
+        val notYet = runCatching { repository.startTimer("later", TEST_HOST.uid, TimerKind.BREAK, 5) }.exceptionOrNull()
+        val tooLong = runCatching { repository.startTimer("on", TEST_HOST.uid, TimerKind.FOCUS, 121) }.exceptionOrNull()
+
+        assertEquals(PodActionProblem.NOT_HOST, (notHost as PodActionException).problem)
+        assertEquals(PodActionProblem.CLOSED, (notYet as PodActionException).problem)
+        assertTrue(tooLong is IllegalArgumentException)
+        assertTrue(remote.timers.isEmpty())
+    }
+
+    @Test
+    fun aTimerTheServerRefusesIsNotKept() = runTest {
+        val pod = testPod(id = "a1", startsAt = clock.instant().minusSeconds(600))
+        val remote = TestPodRemoteDataSource { listOf(pod) }
+        val repository = repository(remote)
+        repository.refresh()
+        remote.refuseChange = PodActionException(PodActionProblem.CLOSED, pod.copy(canceled = true))
+
+        val error = runCatching { repository.startTimer("a1", TEST_HOST.uid, TimerKind.FOCUS, 25) }.exceptionOrNull()
+
+        assertEquals(PodActionProblem.CLOSED, (error as PodActionException).problem)
+        assertEquals(null, cachedPod("a1").timer)
+        assertTrue(cachedPod("a1").canceled)
+    }
+
+    @Test
     fun syncCopiesEachServerChangeIntoRoom() = runTest {
         val pod = testPod(id = "a1", startsAt = noon, members = 2)
         val remote = TestPodRemoteDataSource { listOf(pod) }
@@ -334,6 +388,14 @@ private class TestPodRemoteDataSource(private val fetch: () -> List<Pod>) : PodR
         refuseChange?.let { throw it }
         notes += note
         return pod.withHostNote(note)
+    }
+
+    val timers = mutableListOf<PodTimer?>()
+
+    override suspend fun setTimer(pod: Pod, uid: String, timer: PodTimer?): Pod {
+        refuseChange?.let { throw it }
+        timers += timer
+        return pod.withTimer(timer)
     }
 }
 

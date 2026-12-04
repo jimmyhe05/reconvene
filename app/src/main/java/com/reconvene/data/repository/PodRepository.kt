@@ -3,6 +3,7 @@ package com.reconvene.data.repository
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -42,4 +43,9 @@ interface PodRepository {
     suspend fun setQuickState(podId: String, uid: String, state: QuickState?)
 
     suspend fun setHostNote(podId: String, uid: String, note: String?)
+
+    // Only the host, while the pod is happening. Starting one replaces any timer already running.
+    suspend fun startTimer(podId: String, uid: String, kind: TimerKind, minutes: Int)
+
+    suspend fun stopTimer(podId: String, uid: String)
 }

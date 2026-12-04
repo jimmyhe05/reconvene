@@ -11,6 +11,7 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -144,6 +145,23 @@ class FirestorePodRemoteDataSource(
             latest.hostNoteProblem(uid, clock.instant())?.let { problem -> throw PodActionException(problem, latest) }
             transaction.update(document, PodFields.HOST_NOTE, note ?: FieldValue.delete())
             latest.withHostNote(note)
+        }
+
+    override suspend fun setTimer(pod: Pod, uid: String, timer: PodTimer?): Pod =
+        changePod(pod.id) { transaction, document, latest ->
+            val problem = latest.timerProblem(uid, clock.instant())
+            if (problem != null) throw PodActionException(problem, latest)
+            if (timer == null) {
+                transaction.update(document, PodFields.TIMER, FieldValue.delete())
+            } else {
+                val fields = mapOf(
+                    TimerFields.KIND to timer.kind.name,
+                    TimerFields.MINUTES to timer.minutes.toLong(),
+                    TimerFields.STARTED_AT to FieldValue.serverTimestamp(),
+                )
+                transaction.update(document, PodFields.TIMER, fields)
+            }
+            latest.withTimer(timer)
         }
 
     // Transactions need the network; offline this fails instead of queueing.

@@ -2,6 +2,7 @@ package com.reconvene.data.remote
 
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
 import kotlinx.coroutines.flow.Flow
 
@@ -31,4 +32,8 @@ interface PodRemoteDataSource {
     suspend fun setQuickState(pod: Pod, uid: String, state: QuickState?): Pod
 
     suspend fun setHostNote(pod: Pod, uid: String, note: String?): Pod
+
+    // null stops the timer. The server keeps its own clock for startedAt, so the pod returned has
+    // this phone's guess until it syncs.
+    suspend fun setTimer(pod: Pod, uid: String, timer: PodTimer?): Pod
 }

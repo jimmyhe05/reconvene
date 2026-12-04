@@ -7,7 +7,9 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import com.reconvene.data.model.toNewGroup
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.remote.GroupRemoteDataSource
@@ -252,6 +254,51 @@ class PodDetailViewModelTest {
 
         assertEquals("Window table", (viewModel.uiState.value as PodDetailUiState.Content).pod.hostNote)
         assertEquals(PodMessage.NOTE_SAVED, viewModel.message.value)
+    }
+
+    @Test
+    fun theHostStartsAndStopsTheTimerWithoutAMessage() = runTest {
+        repository.cache(listOf(running))
+        repository.timerClock = clock
+        val viewModel = viewModel()
+        watch(viewModel)
+        val content = { viewModel.uiState.value as PodDetailUiState.Content }
+        assertEquals(true, content().showsTimer)
+        assertEquals(true, content().canRunTimer)
+
+        viewModel.startTimer(TimerKind.FOCUS, 25)
+        assertEquals(PodTimer(TimerKind.FOCUS, 25, now), content().pod.timer)
+
+        viewModel.stopTimer()
+        assertEquals(null, content().pod.timer)
+        assertEquals(null, viewModel.message.value)
+    }
+
+    @Test
+    fun someoneGoingSeesTheTimerButOnlyTheHostRunsItAndOnlyWhileOn() = runTest {
+        repository.cache(listOf(running.copy(hostUid = "maya", hostName = "Maya")))
+        val viewModel = viewModel()
+        watch(viewModel)
+        val guest = viewModel.uiState.value as PodDetailUiState.Content
+
+        assertEquals(true, guest.showsTimer)
+        assertEquals(false, guest.canRunTimer)
+
+        val later = guest.copy(pod = running.copy(startsAt = now.plus(Duration.ofMinutes(5))))
+        assertEquals(false, later.showsTimer)
+        assertEquals(false, later.canRunTimer)
+    }
+
+    @Test
+    fun aRefusedTimerSaysWhy() = runTest {
+        repository.cache(listOf(running))
+        val viewModel = viewModel()
+        watch(viewModel)
+        repository.timerError = PodActionException(PodActionProblem.CLOSED)
+
+        viewModel.startTimer(TimerKind.BREAK, 5)
+
+        assertEquals(PodMessage.CLOSED, viewModel.message.value)
     }
 
     @Test

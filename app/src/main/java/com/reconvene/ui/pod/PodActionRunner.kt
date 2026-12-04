@@ -5,6 +5,7 @@ import com.reconvene.data.auth.asMember
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import com.reconvene.data.repository.PodRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +58,15 @@ class PodActionRunner(
         podRepository.setQuickState(podId, user.uid, state)
     }
 
+    // Like a quick state, the timer itself shows the change.
+    fun startTimer(podId: String, user: SignedInUser, kind: TimerKind, minutes: Int) = start(podId) {
+        podRepository.startTimer(podId, user.uid, kind, minutes)
+    }
+
+    fun stopTimer(podId: String, user: SignedInUser) = start(podId) {
+        podRepository.stopTimer(podId, user.uid)
+    }
+
     fun setHostNote(podId: String, user: SignedInUser, note: String) = start(podId) {
         podRepository.setHostNote(podId, user.uid, note)
         _message.value = PodMessage.NOTE_SAVED
@@ -93,7 +103,7 @@ class PodActionRunner(
         PodActionProblem.FULL -> PodMessage.FULL
         PodActionProblem.CLOSED -> PodMessage.CLOSED
         PodActionProblem.NOT_FOUND -> PodMessage.GONE
-        // Leave and the quick states show only to members, and Cancel and the note only to the host,
+        // Leave and the quick states show only to members, and Cancel, the note and the timer only to the host,
         // so these mean the cached pod is out of date.
         PodActionProblem.HOST_CANNOT_LEAVE, PodActionProblem.NOT_HOST, PodActionProblem.NOT_MEMBER -> PodMessage.FAILED
     }

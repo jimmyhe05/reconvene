@@ -5,6 +5,7 @@ import com.reconvene.data.auth.UnavailableAuthRepository
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import com.reconvene.data.repository.PodRepository
 import com.reconvene.testing.MainDispatcherRule
 import com.reconvene.testing.TERRIER
@@ -223,4 +224,8 @@ private class RecordingPodRepository : PodRepository {
     override suspend fun setQuickState(podId: String, uid: String, state: QuickState?) = Unit
 
     override suspend fun setHostNote(podId: String, uid: String, note: String?) = Unit
+
+    override suspend fun startTimer(podId: String, uid: String, kind: TimerKind, minutes: Int) = Unit
+
+    override suspend fun stopTimer(podId: String, uid: String) = Unit
 }

@@ -2,7 +2,9 @@ package com.reconvene.data.remote
 
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import com.reconvene.testing.testPod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -106,5 +108,25 @@ class FirestorePodMappingTest {
 
         assertFalse(PodFields.STATES in data)
         assertFalse(PodFields.HOST_NOTE in data)
+    }
+
+    @Test
+    fun aTimerIsReadAndABrokenOneIsSkipped() {
+        val startedAt = noon.plusSeconds(600)
+        val timer = mapOf(TimerFields.KIND to "FOCUS", TimerFields.MINUTES to 25L, TimerFields.STARTED_AT to Date.from(startedAt))
+        val data = testPod(id = "a1", startsAt = noon).toFirestore()
+
+        assertEquals(PodTimer(TimerKind.FOCUS, 25, startedAt), podFromFirestore("a1", data + (PodFields.TIMER to timer))!!.timer)
+        assertNull(podFromFirestore("a1", data)!!.timer)
+        assertNull(podFromFirestore("a1", data + (PodFields.TIMER to timer + (TimerFields.KIND to "NAP")))!!.timer)
+        assertNull(podFromFirestore("a1", data + (PodFields.TIMER to timer + (TimerFields.MINUTES to 0L)))!!.timer)
+        assertNull(podFromFirestore("a1", data + (PodFields.TIMER to timer - TimerFields.STARTED_AT))!!.timer)
+    }
+
+    @Test
+    fun aNewPodSendsNoTimer() {
+        val running = PodTimer(TimerKind.BREAK, 5, noon)
+
+        assertFalse(PodFields.TIMER in testPod(id = "a1", startsAt = noon).withTimer(running).toFirestore())
     }
 }

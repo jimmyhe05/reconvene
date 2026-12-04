@@ -4,7 +4,10 @@ import com.google.firebase.Timestamp
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TIMER_MINUTES_MAX
+import com.reconvene.data.model.TimerKind
 import java.time.Instant
 import java.util.Date
 
@@ -35,10 +38,21 @@ object PodFields {
 
     // Missing until the host writes one.
     const val HOST_NOTE = "hostNote"
+
+    // A map of TimerFields, missing until the host starts a timer and again once they stop it.
+    const val TIMER = "timer"
+}
+
+object TimerFields {
+    const val KIND = "kind"
+    const val MINUTES = "minutes"
+
+    // The server's time when the host started it.
+    const val STARTED_AT = "startedAt"
 }
 
 // The document id is the pod id, so it is not repeated as a field. Firestore stores a Date as a timestamp.
-// A new pod has no states or note, and the rules for creating one don't allow them.
+// A new pod has no states, note or timer, and the rules for creating one don't allow them.
 fun Pod.toFirestore(): Map<String, Any?> = mapOf(
     PodFields.TITLE to title,
     PodFields.COURSE to course,
@@ -86,7 +100,19 @@ fun podFromFirestore(id: String, data: Map<String, Any?>): Pod? {
             ?.toMap()
             .orEmpty(),
         hostNote = data[PodFields.HOST_NOTE] as? String,
+        timer = timerFrom(data[PodFields.TIMER]),
     )
+}
+
+// null for no timer, and for one with a field missing, the wrong type or a length out of range.
+private fun timerFrom(value: Any?): PodTimer? {
+    if (value !is Map<*, *>) return null
+    val kindName = value[TimerFields.KIND] as? String ?: return null
+    val kind = TimerKind.fromStored(kindName) ?: return null
+    val minutes = (value[TimerFields.MINUTES] as? Number)?.toInt() ?: return null
+    if (minutes !in 1..TIMER_MINUTES_MAX) return null
+    val startedAt = instantOf(value[TimerFields.STARTED_AT]) ?: return null
+    return PodTimer(kind, minutes, startedAt)
 }
 
 // Firestore returns timestamps as Timestamp; a Date is accepted too so the mapping can be tested on the JVM.

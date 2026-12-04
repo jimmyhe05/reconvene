@@ -3,7 +3,10 @@ package com.reconvene.data.local
 import androidx.room.TypeConverter
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
 
@@ -41,4 +44,22 @@ class Converters {
     @TypeConverter
     fun jsonToStates(value: String): Map<String, QuickState> =
         Json.decodeFromString<Map<String, String>>(value).mapNotNull { (uid, name) -> QuickState.fromStored(name)?.let { uid to it } }.toMap()
+
+    @TypeConverter
+    fun timerToJson(value: PodTimer?): String? {
+        if (value == null) return null
+        return Json.encodeToString(StoredTimer(value.kind.name, value.minutes, value.startedAt.toEpochMilli()))
+    }
+
+    // A kind this build doesn't know is dropped, like a quick state.
+    @TypeConverter
+    fun jsonToTimer(value: String?): PodTimer? {
+        if (value == null) return null
+        val stored = Json.decodeFromString<StoredTimer>(value)
+        val kind = TimerKind.fromStored(stored.kind) ?: return null
+        return PodTimer(kind, stored.minutes, Instant.ofEpochMilli(stored.startedAt))
+    }
 }
+
+@Serializable
+private class StoredTimer(val kind: String, val minutes: Int, val startedAt: Long)

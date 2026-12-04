@@ -7,7 +7,10 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TIMER_MINUTES_MAX
+import com.reconvene.data.model.TimerKind
 import com.reconvene.data.remote.PodRemoteDataSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -85,6 +88,23 @@ class OfflineFirstPodRepository(
         val changed = pod.withHostNote(note)
         if (changed.hostNote == pod.hostNote) return
         save { remote.setHostNote(pod, uid, changed.hostNote) }
+    }
+
+    override suspend fun startTimer(podId: String, uid: String, kind: TimerKind, minutes: Int) {
+        require(minutes in 1..TIMER_MINUTES_MAX) { "A timer runs 1 to $TIMER_MINUTES_MAX minutes" }
+        val pod = cachedPod(podId)
+        val now = clock.instant()
+        val problem = pod.timerProblem(uid, now)
+        if (problem != null) throw PodActionException(problem)
+        save { remote.setTimer(pod, uid, PodTimer(kind, minutes, now)) }
+    }
+
+    override suspend fun stopTimer(podId: String, uid: String) {
+        val pod = cachedPod(podId)
+        val problem = pod.timerProblem(uid, clock.instant())
+        if (problem != null) throw PodActionException(problem)
+        if (pod.timer == null) return
+        save { remote.setTimer(pod, uid, null) }
     }
 
     private suspend fun cachedPod(podId: String): Pod =

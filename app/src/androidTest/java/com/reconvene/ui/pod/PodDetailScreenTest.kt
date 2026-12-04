@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -30,7 +31,9 @@ import com.reconvene.data.local.toEntity
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.PodRepository
@@ -97,7 +100,7 @@ class PodDetailScreenTest {
     private fun showDetail(pod: Pod) {
         // Keeping a group reads the pod from Room.
         runBlocking { database.podDao().upsertAll(listOf(pod.toEntity())) }
-        val viewModel = PodDetailViewModel(pod.id, MemoryPodRepository(pod), groupRepository, UnavailableAuthRepository, clock)
+        val viewModel = PodDetailViewModel(pod.id, MemoryPodRepository(pod, clock), groupRepository, UnavailableAuthRepository, clock)
         composeRule.setContent {
             ReconveneTheme {
                 PodDetailScreen(onBack = {}, viewModel = viewModel)
@@ -157,9 +160,12 @@ class PodDetailScreenTest {
     fun someoneGoingMarksThemselvesHereAndItShowsOnTheirRow() {
         showDetail(running)
 
-        composeRule.onNodeWithText(context.getString(R.string.pod_state_set_here)).performClick()
+        // The study timer sits above Who's going on a running pod, so scroll down to it.
+        composeRule.onNodeWithText(context.getString(R.string.pod_state_set_here)).performScrollTo().performClick()
 
-        composeRule.onNodeWithText(context.getString(R.string.pod_state_here), useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.pod_state_here), useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test
@@ -172,6 +178,42 @@ class PodDetailScreenTest {
 
         composeRule.onNodeWithText("Window table on the left", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.pod_note_edit)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theHostStartsAStudyTimerAndStopsIt() {
+        showDetail(running)
+        val label = context.getString(R.string.pod_timer_running, context.getString(R.string.pod_timer_focus), 25)
+        val left = context.resources.getQuantityString(R.plurals.pod_timer_left, 25, 25)
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_timer_none)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.pod_timer_start_focus, 25)).performScrollTo().performClick()
+
+        composeRule.onNodeWithContentDescription("$label, $left").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("25:00", useUnmergedTree = true).assertIsDisplayed()
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_timer_stop)).performScrollTo().performClick()
+        composeRule.onNodeWithText(context.getString(R.string.pod_timer_none)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun someoneGoingSeesTheCountdownAndTimesUpButNoButtons() {
+        val mayaHosts = pod(host = maya, members = listOf(maya, you), startsIn = Duration.ofMinutes(-40))
+        val focus = PodTimer(TimerKind.FOCUS, 25, now.minus(Duration.ofSeconds(630)))
+        var uiState by mutableStateOf(PodDetailUiState.Content(mayaHosts.withTimer(focus), now, viewerUid = you.uid))
+        composeRule.setContent {
+            ReconveneTheme {
+                PodDetailContent(uiState = uiState, onBack = {}, currentTime = { now })
+            }
+        }
+
+        composeRule.onNodeWithText("14:30", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.pod_timer_guest_hint)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.pod_timer_start_focus, 25)).assertDoesNotExist()
+
+        uiState = uiState.copy(pod = mayaHosts.withTimer(focus.copy(startedAt = now.minus(Duration.ofMinutes(30)))))
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_timer_focus_done)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -279,7 +321,7 @@ class PodDetailScreenTest {
 }
 
 // Applies join, leave and cancel straight away, the way the server would accept them.
-private class MemoryPodRepository(pod: Pod) : PodRepository {
+private class MemoryPodRepository(pod: Pod, private val clock: Clock) : PodRepository {
     private val pods = MutableStateFlow(listOf(pod))
 
     override fun observePods(): Flow<List<Pod>> = pods
@@ -298,6 +340,11 @@ private class MemoryPodRepository(pod: Pod) : PodRepository {
         change(podId) { it.withQuickState(uid, state) }
 
     override suspend fun setHostNote(podId: String, uid: String, note: String?) = change(podId) { it.withHostNote(note) }
+
+    override suspend fun startTimer(podId: String, uid: String, kind: TimerKind, minutes: Int) =
+        change(podId) { it.withTimer(PodTimer(kind, minutes, clock.instant())) }
+
+    override suspend fun stopTimer(podId: String, uid: String) = change(podId) { it.withTimer(null) }
 
     private fun change(podId: String, edit: (Pod) -> Pod) =
         pods.update { list -> list.map { if (it.id == podId) edit(it) else it } }

@@ -56,6 +56,7 @@ import com.reconvene.data.location.mapLink
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.TimerKind
 import com.reconvene.data.remote.samplePods
 import com.reconvene.ui.components.EmptyState
 import com.reconvene.ui.components.Initials
@@ -90,6 +91,9 @@ fun PodDetailScreen(
         onKeep = viewModel::keep,
         onSetQuickState = viewModel::setQuickState,
         onSaveNote = viewModel::setHostNote,
+        onStartTimer = viewModel::startTimer,
+        onStopTimer = viewModel::stopTimer,
+        currentTime = viewModel::currentTime,
         onOpenMaps = { pod ->
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pod.mapLink())))
@@ -125,6 +129,10 @@ fun PodDetailContent(
     onKeep: (name: String) -> Unit = {},
     onSetQuickState: (QuickState?) -> Unit = {},
     onSaveNote: (String) -> Unit = {},
+    onStartTimer: (TimerKind, Int) -> Unit = { _, _ -> },
+    onStopTimer: () -> Unit = {},
+    // What the study timer counts down from; the app passes its clock so tests can fix it.
+    currentTime: () -> Instant = { Instant.now() },
     onOpenMaps: (Pod) -> Unit = {},
     onAddToCalendar: (pod: Pod, place: String) -> Unit = { _, _ -> },
     message: PodMessage? = null,
@@ -194,6 +202,7 @@ fun PodDetailContent(
                     onKeep = onKeep,
                     onSetQuickState = onSetQuickState,
                     onSaveNote = onSaveNote,
+                    timer = TimerActions(onStartTimer, onStopTimer, currentTime),
                     onOpenGroup = onOpenGroup,
                     onOpenMaps = { onOpenMaps(uiState.pod) },
                     onAddToCalendar = { place -> onAddToCalendar(uiState.pod, place) },
@@ -235,6 +244,7 @@ private fun PodDetails(
     onKeep: (name: String) -> Unit,
     onSetQuickState: (QuickState?) -> Unit,
     onSaveNote: (String) -> Unit,
+    timer: TimerActions,
     onOpenGroup: (groupId: String) -> Unit,
     onOpenMaps: () -> Unit,
     onAddToCalendar: (place: String) -> Unit,
@@ -289,6 +299,16 @@ private fun PodDetails(
                 uiState.fromGroup?.let { FromGroupDetail(it, onOpenGroup) }
             }
             HostNoteSection(pod, canEdit = uiState.canEditNote, isBusy = uiState.isBusy, onSave = onSaveNote)
+            if (uiState.showsTimer) {
+                StudyTimerSection(
+                    timer = pod.timer,
+                    canRun = uiState.canRunTimer,
+                    isBusy = uiState.isBusy,
+                    currentTime = timer.currentTime,
+                    onStart = timer.onStart,
+                    onStop = timer.onStop,
+                )
+            }
             WhoIsGoing(uiState, onSetQuickState)
             if (uiState.keep != KeepOption.HIDDEN) {
                 KeepGroupSection(pod, isKeeping = uiState.keep == KeepOption.KEEPING, onKeep = onKeep)
@@ -339,6 +359,13 @@ private fun Detail(label: String, value: String, hint: String? = null) {
         hint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = ReconveneTheme.colors.inkMuted) }
     }
 }
+
+// Kept together so PodDetails doesn't take three more parameters.
+private class TimerActions(
+    val onStart: (TimerKind, Int) -> Unit,
+    val onStop: () -> Unit,
+    val currentTime: () -> Instant,
+)
 
 @Composable
 private fun WhoIsGoing(uiState: PodDetailUiState.Content, onSetQuickState: (QuickState?) -> Unit) {
