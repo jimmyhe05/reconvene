@@ -2,7 +2,7 @@ package com.reconvene.ui.profile
 
 import com.reconvene.data.model.Group
 import com.reconvene.data.model.Pod
-import com.reconvene.data.model.SEMESTER_START
+import com.reconvene.data.model.semesterAt
 import java.time.Duration
 import java.time.Instant
 
@@ -16,8 +16,9 @@ data class SemesterRecord(
 )
 
 fun semesterRecord(pods: List<Pod>, groups: List<Group>, uid: String, now: Instant): SemesterRecord {
+    val start = semesterAt(now).start
     val done = pods.filter { pod ->
-        pod.hasMember(uid) && !pod.canceled && pod.endsAt <= now && pod.startsAt >= SEMESTER_START
+        pod.hasMember(uid) && !pod.canceled && pod.endsAt <= now && pod.startsAt >= start
     }
     return SemesterRecord(
         pods = done.size,
