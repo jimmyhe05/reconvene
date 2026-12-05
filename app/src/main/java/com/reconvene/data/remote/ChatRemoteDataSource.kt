@@ -24,7 +24,7 @@ interface ChatRemoteDataSource {
     // Queued at once; doesn't wait for the server. Ending twice does nothing.
     suspend fun end(chatId: String)
 
-    // Deletes what's left of a chat that's gone. Queued at once like end.
+    // Deletes the messages of a chat that's gone. Throws if the server can't be read.
     suspend fun deleteMessages(chatId: String)
 
     // Needs the network. Reporting the same message twice does nothing the second time.

@@ -90,8 +90,10 @@ class FirestoreChatRemoteDataSource(private val firestore: FirebaseFirestore) : 
 
     // From the server when it can be reached, from the cache otherwise. Each delete queues; the
     // server takes them after the end that's queued before them.
+    // From the server, not the phone's cache, which may not hold every message. Offline this throws, so
+    // the caller tries again later.
     override suspend fun deleteMessages(chatId: String) {
-        val found = messages(chatId).get().await()
+        val found = messages(chatId).get(Source.SERVER).await()
         for (document in found.documents) {
             document.reference.delete()
         }

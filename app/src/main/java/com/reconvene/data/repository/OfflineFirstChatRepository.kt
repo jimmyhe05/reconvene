@@ -62,10 +62,8 @@ class OfflineFirstChatRepository(
             val saved = chats.map { chat ->
                 val cached = chatDao.getById(chat.id)
                 var cleaned = cached?.cleaned ?: false
-                if (!cleaned && isGone(chat)) {
-                    deleteMessages(chat.id)
-                    cleaned = true
-                }
+                // Tried again on the next update or the next time the app opens, until the server agrees.
+                if (!cleaned && isGone(chat)) cleaned = deleteMessages(chat.id)
                 chat.toEntity(lastReadAt = cached?.lastReadAt, cleaned = cleaned)
             }
             chatDao.upsertAll(saved)
@@ -121,8 +119,8 @@ class OfflineFirstChatRepository(
         if (!cached.ended) remote.end(chatId)
         chatDao.upsertAll(listOf(cached.copy(ended = true)))
         if (!cached.cleaned) {
-            deleteMessages(chatId)
-            chatDao.upsertAll(listOf(cached.copy(ended = true, cleaned = true)))
+            val cleaned = deleteMessages(chatId)
+            chatDao.upsertAll(listOf(cached.copy(ended = true, cleaned = cleaned)))
         }
     }
 
@@ -196,14 +194,17 @@ class OfflineFirstChatRepository(
         return !chat.isLive(group, now())
     }
 
-    private suspend fun deleteMessages(chatId: String) {
-        try {
+    // Deletes the chat's messages here at once, and says whether the server's were deleted too. Nothing
+    // else deletes them there, so a chat stays marked as not cleaned until this succeeds.
+    private suspend fun deleteMessages(chatId: String): Boolean {
+        chatDao.deleteMessagesOf(chatId)
+        return try {
             remote.deleteMessages(chatId)
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Whatever couldn't be deleted goes when the chat's TTL runs out.
+            false
         }
-        chatDao.deleteMessagesOf(chatId)
     }
 }

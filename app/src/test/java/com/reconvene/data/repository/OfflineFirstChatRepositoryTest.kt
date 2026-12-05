@@ -187,12 +187,37 @@ class OfflineFirstChatRepositoryTest {
         assertEquals(1, remote.inner.observeMessages(id).first().size)
     }
 
+    // Nothing else deletes them on the server, so the next sync tries again.
+    @Test
+    fun messagesTheServerCouldntDeleteAreDeletedOnTheNextSync() = runTest {
+        cacheGroups()
+        val id = repository.start("g1", you, maya, "Hi")
+        remote.failNextDelete = true
+
+        repository.end(id)
+        assertTrue(messages(id).isEmpty())
+        assertEquals(1, remote.inner.observeMessages(id).first().size)
+
+        syncChats()
+
+        assertTrue(remote.inner.observeMessages(id).first().isEmpty())
+    }
+
     private fun reply(chatId: String) = GroupMessage("reply", chatId, maya, "Maya", "Go away", clock.instant())
 }
 
-// Fails the next start or send once, as if the server refused it.
+// Fails the next start, send or delete once, as if the server refused it or couldn't be reached.
 private class FlakyChatRemote(val inner: FakeChatRemoteDataSource) : ChatRemoteDataSource by inner {
     var failNext = false
+    var failNextDelete = false
+
+    override suspend fun deleteMessages(chatId: String) {
+        if (failNextDelete) {
+            failNextDelete = false
+            throw IllegalStateException("offline")
+        }
+        inner.deleteMessages(chatId)
+    }
 
     override suspend fun start(chat: PrivateChat, first: GroupMessage) {
         if (failNext) {
