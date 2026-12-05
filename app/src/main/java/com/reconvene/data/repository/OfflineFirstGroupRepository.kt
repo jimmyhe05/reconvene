@@ -1,6 +1,7 @@
 package com.reconvene.data.repository
 
 import com.reconvene.data.local.GroupDao
+import com.reconvene.data.local.GroupReadEntity
 import com.reconvene.data.local.MessageDao
 import com.reconvene.data.local.PodDao
 import com.reconvene.data.local.toEntity
@@ -22,8 +23,15 @@ import com.reconvene.data.model.keepProblem
 import com.reconvene.data.model.toNewGroup
 import com.reconvene.data.remote.GroupRemoteDataSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.time.Clock
 import java.util.UUID
 
@@ -63,6 +71,55 @@ class OfflineFirstGroupRepository(
     override suspend fun syncMessages(groupId: String) {
         remote.observeMessages(groupId).collect { messages ->
             messageDao.upsertAll(messages.map { message -> message.toEntity() })
+        }
+    }
+
+    // Only server times are compared, never the phone's clock: lastReadAt is the newest sent message
+    // the user had when they last looked. Without a read time, everyone else's messages are new.
+    override fun observeUnreadGroupIds(uid: String): Flow<Set<String>> = combine(
+        messageDao.observeNewestByAuthor(),
+        groupDao.observeReads(),
+        observeBlocked(uid).catch { emit(emptySet()) },
+    ) { newest, reads, blocked ->
+        val readAt = reads.associate { read -> read.groupId to read.lastReadAt }
+        newest.filter { row ->
+            val lastRead = readAt[row.groupId]
+            row.authorUid != uid && row.authorUid !in blocked && (lastRead == null || row.sentAt > lastRead)
+        }.mapTo(mutableSetOf()) { row -> row.groupId }
+    }
+
+    // One listener per group, started again whenever the user joins or leaves one.
+    override suspend fun syncLatestMessages(uid: String) {
+        groupDao.observeAll()
+            .map { entities -> entities.map { entity -> entity.toGroup() }.filter { group -> group.isMember(uid) }.map { group -> group.id } }
+            .distinctUntilChanged()
+            .collectLatest { groupIds ->
+                coroutineScope {
+                    for (groupId in groupIds) {
+                        launch { keepLatestMessage(groupId) }
+                    }
+                }
+            }
+    }
+
+    // Never moves back, so an older copy of the chat can't bring back a dot.
+    override suspend fun markChatRead(groupId: String) {
+        val newest = messageDao.observeNewestByAuthor().first()
+            .filter { row -> row.groupId == groupId }
+            .maxOfOrNull { row -> row.sentAt } ?: return
+        val read = groupDao.getRead(groupId)
+        if (read == null || newest > read.lastReadAt) groupDao.upsertRead(GroupReadEntity(groupId, newest))
+    }
+
+    private suspend fun keepLatestMessage(groupId: String) {
+        try {
+            remote.observeLatestMessage(groupId).collect { message ->
+                if (message != null) messageDao.upsertAll(listOf(message.toEntity()))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The server refuses a group the user just left; the next sync drops it.
         }
     }
 

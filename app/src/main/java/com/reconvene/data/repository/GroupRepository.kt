@@ -30,6 +30,16 @@ interface GroupRepository {
 
     suspend fun syncMessages(groupId: String)
 
+    // Groups whose chat has a message the user hasn't seen, from someone else they haven't blocked.
+    fun observeUnreadGroupIds(uid: String): Flow<Set<String>>
+
+    // Keeps the newest message of each group the user is in, so observeUnreadGroupIds notices new ones
+    // while no chat is open. Runs until the caller is cancelled.
+    suspend fun syncLatestMessages(uid: String)
+
+    // Everything in the group's chat so far counts as seen.
+    suspend fun markChatRead(groupId: String)
+
     // The changes below wait for the server. They throw GroupActionException when the change isn't
     // allowed, and other exceptions (for example offline) when the server couldn't be reached.
 
