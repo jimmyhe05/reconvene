@@ -58,6 +58,59 @@ class OfflineFirstGroupRepositoryTest {
     private suspend fun refusal(block: suspend () -> Unit): GroupProblem? =
         (runCatching { block() }.exceptionOrNull() as? GroupActionException)?.problem
 
+    // The way the Groups tab runs: groups and each group's newest message kept in sync.
+    private fun TestScope.syncLatestMessages() {
+        syncGroups()
+        backgroundScope.launch { repository.syncLatestMessages(you.uid) }
+        runCurrent()
+    }
+
+    private suspend fun unread() = repository.observeUnreadGroupIds(you.uid).first()
+
+    private fun messageFrom(author: PodMember, groupId: String, id: String) =
+        GroupMessage(id, groupId, author.uid, author.name, "Anyone around?", clock.instant())
+
+    // In the sample data Maya wrote last in g1. In g3 you answered Noah, so you've seen it.
+    @Test
+    fun newMessagesFromOthersAreUnreadUntilTheChatIsRead() = runTest {
+        syncLatestMessages()
+        assertEquals(setOf("g1"), unread())
+
+        repository.markChatRead("g1")
+        assertEquals(emptySet<String>(), unread())
+
+        remote.sendMessage(messageFrom(PodMember("sample-jordan", "Jordan"), "g1", "new"))
+        remote.sendMessage(messageFrom(noah, "g3", "new-g3"))
+        runCurrent()
+        assertEquals(setOf("g1", "g3"), unread())
+    }
+
+    @Test
+    fun yourOwnMessagesAndBlockedPeoplesDontCount() = runTest {
+        syncLatestMessages()
+        repository.markChatRead("g1")
+        repository.markChatRead("g3")
+
+        repository.sendMessage("g1", you, "On my way")
+        val maya = PodMember("sample-maya", "Maya")
+        repository.block(you.uid, maya)
+        remote.sendMessage(messageFrom(maya, "g1", "blocked"))
+        runCurrent()
+
+        assertEquals(emptySet<String>(), unread())
+    }
+
+    @Test
+    fun signingOutForgetsWhatWasRead() = runTest {
+        syncLatestMessages()
+        repository.markChatRead("g1")
+
+        repository.clear()
+        messageDao.upsertAll(listOf(messageFrom(noah, "g1", "old").toEntity()))
+
+        assertEquals(setOf("g1"), unread())
+    }
+
     @Test
     fun syncCachesGroupsTheUserIsInOrInvitedTo() = runTest {
         syncGroups()

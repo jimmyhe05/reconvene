@@ -9,6 +9,11 @@ import com.reconvene.data.model.PodMode
 import com.reconvene.data.model.SessionProposal
 import java.time.Instant
 
+// When the user last saw a group's chat, as the server time of its newest message then. Kept apart
+// from the group, which each sync replaces.
+@Entity(tableName = "group_reads")
+data class GroupReadEntity(@PrimaryKey val groupId: String, val lastReadAt: Instant)
+
 @Entity(tableName = "groups")
 data class GroupEntity(
     @PrimaryKey val id: String,

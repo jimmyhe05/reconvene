@@ -143,6 +143,29 @@ class FirestoreGroupRemoteDataSource(
         awaitClose { registration.remove() }
     }
 
+    // One document per group, so the Groups tab can watch every group cheaply. Fails like
+    // observeMessages for someone who isn't a member.
+    override fun observeLatestMessage(groupId: String): Flow<GroupMessage?> = callbackFlow {
+        val registration = messages(groupId)
+            .orderBy(MessageFields.SENT_AT)
+            .limitToLast(1)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                } else {
+                    val document = snapshot?.documents?.lastOrNull()
+                    val data = document?.getData(ServerTimestampBehavior.ESTIMATE)
+                    val message = if (document == null || data == null) {
+                        null
+                    } else {
+                        messageFromFirestore(document.id, groupId, data, document.metadata.hasPendingWrites())
+                    }
+                    trySend(message)
+                }
+            }
+        awaitClose { registration.remove() }
+    }
+
     // A plain write, not a transaction, so it queues while offline and lands when the phone is back.
     // The task finishes only once the server has accepted or refused it.
     override suspend fun sendMessage(message: GroupMessage) {

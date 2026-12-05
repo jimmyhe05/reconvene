@@ -23,6 +23,18 @@ abstract class GroupDao {
     @Query("DELETE FROM groups WHERE id = :id")
     protected abstract suspend fun deleteById(id: String)
 
+    @Query("SELECT * FROM group_reads")
+    abstract fun observeReads(): Flow<List<GroupReadEntity>>
+
+    @Query("SELECT * FROM group_reads WHERE groupId = :groupId")
+    abstract suspend fun getRead(groupId: String): GroupReadEntity?
+
+    @Upsert
+    abstract suspend fun upsertRead(read: GroupReadEntity)
+
+    @Query("DELETE FROM group_reads")
+    protected abstract suspend fun deleteAllReads()
+
     @Query("DELETE FROM messages WHERE groupId = :id")
     protected abstract suspend fun deleteMessagesOf(id: String)
 
@@ -60,5 +72,6 @@ abstract class GroupDao {
     open suspend fun clear() {
         deleteAllMessages()
         deleteAllGroups()
+        deleteAllReads()
     }
 }

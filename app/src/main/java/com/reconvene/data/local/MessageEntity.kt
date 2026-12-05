@@ -19,6 +19,9 @@ data class MessageEntity(
     val status: MessageStatus,
 )
 
+// The time of one author's newest message in a group.
+data class NewestByAuthor(val groupId: String, val authorUid: String, val sentAt: Instant)
+
 fun MessageEntity.toMessage() = GroupMessage(
     id = id,
     groupId = groupId,
