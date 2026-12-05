@@ -34,6 +34,8 @@ sealed interface GroupUiState {
         val chats: Map<String, ListedChat> = emptyMap(),
         // Everyone the viewer blocked, who can't be messaged.
         val blocked: Set<String> = emptySet(),
+        // The chat has a message the viewer hasn't seen.
+        val unreadMessages: Boolean = false,
     ) : GroupUiState {
         val isHost: Boolean
             get() = group.hostUid == viewerUid

@@ -103,8 +103,15 @@ class GroupViewModel(
                         listed.filter { item -> item.chat.groupId == groupId }
                             .associateBy { item -> item.chat.other(user.uid).uid }
                     }
-                combine(chat, sessions, chats) { state, upcoming, privateChats ->
-                    if (state is GroupUiState.Content) state.copy(sessions = upcoming, chats = privateChats) else state
+                val unread = groupRepository.observeUnreadGroupIds(user.uid)
+                    .catch { emit(emptySet()) }
+                    .map { groupIds -> groupId in groupIds }
+                combine(chat, sessions, chats, unread) { state, upcoming, privateChats, unreadMessages ->
+                    if (state is GroupUiState.Content) {
+                        state.copy(sessions = upcoming, chats = privateChats, unreadMessages = unreadMessages)
+                    } else {
+                        state
+                    }
                 }
             }
         }
@@ -186,6 +193,19 @@ class GroupViewModel(
 
     fun noticeShown() {
         _notice.value = null
+    }
+
+    // The screen calls this while the Chat tab shows, each time a message comes in.
+    fun chatShown() {
+        viewModelScope.launch {
+            try {
+                groupRepository.markChatRead(groupId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The dot just stays until the next try.
+            }
+        }
     }
 
     // The group syncs here too, not only on the Groups tab: after Android restores this screen on its

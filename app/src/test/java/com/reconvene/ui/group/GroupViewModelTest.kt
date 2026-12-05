@@ -306,6 +306,19 @@ class GroupViewModelTest {
     }
 
     @Test
+    fun theChatIsUnreadUntilItShowsAndAgainWhenSomeoneWrites() = runTest {
+        val viewModel = viewModel("g1")
+        assertTrue(viewModel.content().unreadMessages)
+
+        viewModel.chatShown()
+        assertFalse(viewModel.content().unreadMessages)
+
+        val group = viewModel.content().group
+        fake.sendMessage(GroupMessage("new", group.id, "sample-jordan", "Jordan", "Running late", clock.instant()))
+        assertTrue(viewModel.content().unreadMessages)
+    }
+
+    @Test
     fun aPrivateMessageFromMayaShowsAsUnread() = runTest {
         val viewModel = viewModel("g1")
         assertTrue(viewModel.content().canMessage("sample-maya"))
