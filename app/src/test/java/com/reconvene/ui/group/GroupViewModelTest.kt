@@ -5,11 +5,14 @@ import com.reconvene.data.model.GroupMessage
 import com.reconvene.data.model.MessageStatus
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.ReportReason
+import com.reconvene.data.remote.FakeChatRemoteDataSource
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.remote.GroupRemoteDataSource
 import com.reconvene.data.remote.FakePodRemoteDataSource
+import com.reconvene.data.repository.OfflineFirstChatRepository
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.OfflineFirstPodRepository
+import com.reconvene.testing.FakeChatDao
 import com.reconvene.testing.FakeGroupDao
 import com.reconvene.testing.FakeMessageDao
 import com.reconvene.testing.GroupTestPodDao
@@ -50,9 +53,14 @@ class GroupViewModelTest {
     private val remote = ControlledRemote(fake)
     private val messageDao = FakeMessageDao()
     private val podDao = GroupTestPodDao()
+    private val groupDao = FakeGroupDao(messageDao)
     private var nextId = 0
     private val repository =
-        OfflineFirstGroupRepository(FakeGroupDao(messageDao), messageDao, podDao, remote, clock) { "new-${nextId++}" }
+        OfflineFirstGroupRepository(groupDao, messageDao, podDao, remote, clock) { "new-${nextId++}" }
+
+    // Shares the group DAO, so a chat whose group is gone shows as gone.
+    private val chatRemote = FakeChatRemoteDataSource(fake, clock, delayMillis = 0)
+    private val chats = OfflineFirstChatRepository(FakeChatDao(), groupDao, chatRemote, fake, clock) { "chat-${nextId++}" }
 
     // Shares the pod DAO, so a pod the group schedules shows up as one of its sessions.
     private val pods = OfflineFirstPodRepository(podDao, FakePodRemoteDataSource(clock), clock)
@@ -61,7 +69,7 @@ class GroupViewModelTest {
     // The Groups tab keeps them in Room while the app runs; here the test does.
     private fun TestScope.viewModel(groupId: String): GroupViewModel {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.syncGroups(LOCAL_USER.uid) }
-        val viewModel = GroupViewModel(groupId, repository, pods, TestAuthRepository(LOCAL_USER), clock) { "proposal" }
+        val viewModel = GroupViewModel(groupId, repository, pods, chats, TestAuthRepository(LOCAL_USER), clock) { "proposal" }
         // uiState only updates while something collects it, as the screen does.
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
@@ -82,7 +90,7 @@ class GroupViewModelTest {
     // As after Android restores the app straight onto this screen: nothing else is syncing groups.
     @Test
     fun theGroupScreenLoadsTheGroupAndItsVotesOnItsOwn() = runTest {
-        val viewModel = GroupViewModel("g1", repository, pods, TestAuthRepository(LOCAL_USER), clock) { "proposal" }
+        val viewModel = GroupViewModel("g1", repository, pods, chats, TestAuthRepository(LOCAL_USER), clock) { "proposal" }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         assertEquals("Algorithms study group", viewModel.content().group.name)
 
@@ -295,6 +303,49 @@ class GroupViewModelTest {
 
         assertFalse(viewModel.content().chatSyncFailed)
         assertEquals(4, viewModel.content().messages.size)
+    }
+
+    @Test
+    fun aPrivateMessageFromMayaShowsAsUnread() = runTest {
+        val viewModel = viewModel("g1")
+        assertTrue(viewModel.content().canMessage("sample-maya"))
+        assertFalse(viewModel.content().canMessage(LOCAL_USER.uid))
+        assertFalse(viewModel.content().hasUnreadChat)
+
+        chats.start("g1", "sample-maya", LOCAL_USER.uid, "Free after class?")
+
+        assertTrue(viewModel.content().hasUnreadChat)
+        assertTrue(viewModel.content().chatWith("sample-maya")!!.unread)
+    }
+
+    @Test
+    fun blockingDeletesTheirPrivateChatAndTheyCantBeMessaged() = runTest {
+        val viewModel = viewModel("g1")
+        chats.start("g1", LOCAL_USER.uid, "sample-maya", "Hi")
+
+        viewModel.block("sample-maya")
+
+        assertNull(viewModel.content().chatWith("sample-maya"))
+        assertFalse(viewModel.content().canMessage("sample-maya"))
+    }
+
+    @Test
+    fun anEndedChatCantBeStartedAgain() = runTest {
+        val viewModel = viewModel("g1")
+        val id = chats.start("g1", LOCAL_USER.uid, "sample-jordan", "Hi")
+
+        chats.end(id)
+
+        assertFalse(viewModel.content().canMessage("sample-jordan"))
+        assertTrue(viewModel.content().canMessage("sample-sam"))
+    }
+
+    @Test
+    fun noOneCanBeMessagedInAGroupThatClosed() = runTest {
+        val viewModel = viewModel("g1")
+        val closed = viewModel.content().copy(now = viewModel.content().group.archivesAt)
+
+        assertFalse(closed.canMessage("sample-maya"))
     }
 }
 

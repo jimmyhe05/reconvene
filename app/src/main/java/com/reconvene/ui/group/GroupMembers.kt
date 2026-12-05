@@ -12,6 +12,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -31,11 +33,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.reconvene.R
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.repository.ListedChat
 import com.reconvene.ui.components.Tag
 import com.reconvene.ui.theme.ReconveneTheme
 
@@ -45,6 +49,8 @@ class MemberActions(
     val onWithdrawHandover: () -> Unit = {},
     val onAcceptHandover: () -> Unit = {},
     val onDisband: () -> Unit = {},
+    // Opens the private chat with uid, starting it if there's none yet.
+    val onMessage: (uid: String) -> Unit = {},
 )
 
 @Composable
@@ -84,7 +90,7 @@ fun GroupMembers(uiState: GroupUiState.Content, actions: MemberActions, modifier
                 },
             )
         }
-        MemberList(uiState)
+        MemberList(uiState, actions.onMessage)
         if (!uiState.isReadOnly) {
             if (uiState.isHost) {
                 HostActions(
@@ -153,7 +159,7 @@ private fun Notice(text: String, actions: @Composable () -> Unit) {
 }
 
 @Composable
-private fun MemberList(uiState: GroupUiState.Content) {
+private fun MemberList(uiState: GroupUiState.Content, onMessage: (uid: String) -> Unit) {
     val group = uiState.group
     Column {
         Text(
@@ -168,7 +174,17 @@ private fun MemberList(uiState: GroupUiState.Content) {
             color = ReconveneTheme.colors.inkMuted,
         )
         group.members.forEach { member ->
-            MemberRow(member, isYou = member.uid == uiState.viewerUid, tag = if (member.uid == group.hostUid) R.string.group_member_host else null)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MemberRow(
+                    member = member,
+                    isYou = member.uid == uiState.viewerUid,
+                    tag = if (member.uid == group.hostUid) R.string.group_member_host else null,
+                    modifier = Modifier.weight(1f),
+                )
+                if (uiState.canMessage(member.uid)) {
+                    MessageButton(member.name, uiState.chatWith(member.uid), onClick = { onMessage(member.uid) })
+                }
+            }
         }
         group.invited.forEach { person ->
             MemberRow(person, isYou = false, tag = R.string.group_member_invited)
@@ -176,11 +192,27 @@ private fun MemberList(uiState: GroupUiState.Content) {
     }
 }
 
+// Opens the chat with them, with a dot while it has a message they haven't read. Says who it's for,
+// since a screen reader may reach it away from the name.
+@Composable
+private fun MessageButton(name: String, chat: ListedChat?, onClick: () -> Unit) {
+    val label = when {
+        chat == null -> stringResource(R.string.chat_message_privately, name)
+        chat.unread -> stringResource(R.string.chat_member_open_unread_label, name)
+        else -> stringResource(R.string.chat_member_open_label, name)
+    }
+    TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = label }) {
+        BadgedBox(badge = { if (chat != null && chat.unread) Badge() }) {
+            Text(stringResource(if (chat == null) R.string.chat_member_message else R.string.chat_member_open))
+        }
+    }
+}
+
 // Name and role are read as one item.
 @Composable
-private fun MemberRow(member: PodMember, isYou: Boolean, tag: Int?) {
+private fun MemberRow(member: PodMember, isYou: Boolean, tag: Int?, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) {},
@@ -230,7 +262,7 @@ private fun MutedText(text: String) {
 }
 
 @Composable
-private fun ConfirmDialog(
+internal fun ConfirmDialog(
     title: String,
     body: String,
     confirm: String,

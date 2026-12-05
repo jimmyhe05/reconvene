@@ -13,7 +13,7 @@ This is the app for our final submission (December 8, 2026).
 
 | | Features |
 |---|---|
-| **Done** | Sign in with a verified @bu.edu Google account. Discover upcoming and ongoing pods, grouped by day, with search, filters and walking times. Create a pod for 2 to 50 people, with suggested buildings and meeting points. Join and leave a pod; the host can cancel it. On a pod, the people going can mark themselves Here or Running late, the host can leave a one-line note, and both update live while the pod is open; while it's happening, the host can start a shared study timer (25 or 50 minutes of focus, or a 5 or 10 minute break) that everyone going counts down together; a pod you're going to can be added to your calendar. Groups: the pod's host keeps it as a group until the semester ends (in Boston time, spring runs December 20 to May 15, summer May 16 to August 31 and fall September 1 to December 19), with invites, group chat, and proposing, voting on and scheduling the next session, which then shows on the group's Plan; members can report a message and block someone. A Members tab lists who's in the group with the host marked; members can leave, and the host can hand the role to another member (leaving once they accept) or disband the group. Profile shows this semester's pods, hours and groups, the next pod, an appearance choice (follow the phone, light or dark), reminders before a pod starts (10, 25, 40 or 60 minutes ahead, or any time from 1 minute to a day under Other; off by default), blocked people and advice on meeting safely. Pods and groups stay readable offline. App data is left out of backups and device transfer. |
+| **Done** | Sign in with a verified @bu.edu Google account. Discover upcoming and ongoing pods, grouped by day, with search, filters and walking times. Create a pod for 2 to 50 people, with suggested buildings and meeting points. Join and leave a pod; the host can cancel it. On a pod, the people going can mark themselves Here or Running late, the host can leave a one-line note, and both update live while the pod is open; while it's happening, the host can start a shared study timer (25 or 50 minutes of focus, or a 5 or 10 minute break) that everyone going counts down together; a pod you're going to can be added to your calendar. Groups: the pod's host keeps it as a group until the semester ends (in Boston time, spring runs December 20 to May 15, summer May 16 to August 31 and fall September 1 to December 19), with invites, group chat, and proposing, voting on and scheduling the next session, which then shows on the group's Plan; members can report a message and block someone. Two members can chat privately inside the group, from the Members tab or a group message's menu: whoever starts it sends one message and waits for a reply, and the chat is deleted, not kept, when either of them ends it, leaves or blocks the other, or when the group is disbanded or the semester ends; a new private message shows as a dot on the Members tab and a line on the group's card. A Members tab lists who's in the group with the host marked; members can leave, and the host can hand the role to another member (leaving once they accept) or disband the group. Profile shows this semester's pods, hours and groups, the next pod, an appearance choice (follow the phone, light or dark), reminders before a pod starts (10, 25, 40 or 60 minutes ahead, or any time from 1 minute to a day under Other; off by default), blocked people and advice on meeting safely. Pods and groups stay readable offline. App data is left out of backups and device transfer. |
 | **Next (after Dec 8)** | A group invite link, so groups can grow past the pod they came from, then breakout pods for different topics within one group session. |
 | **Deferred** | Deleting an account from the app, a board for asks and offers, matching people by courses and free time, push notifications from the server. |
 
@@ -26,6 +26,12 @@ This is the app for our final submission (December 8, 2026).
 - A group can only shrink: the people invited are the ones in the pod it was kept from.
 - A session a group schedules is a public pod, so other BU students can see it on Discover and join.
 - Blocking someone hides their messages for you only. They stay in the group and still see yours.
+- Private chats have no notifications: a new message shows only when the app is open. Once a private
+  chat is ended, the same two people can't start another in that group.
+- Without a server, a private chat's messages are deleted by the app of either person, the next time it
+  runs and sees the chat is gone. If neither opens the app again, the messages stay on the server, where
+  the rules let no one read them. The empty marker of an ended chat is never deleted. A Firestore TTL
+  policy on `expiresAt` would clean both up, but it needs billing, which the project doesn't have.
 - A reminder can arrive a few minutes late when the phone is dozing.
 
 ## Team
@@ -95,7 +101,10 @@ flowchart TB
   invites, proposals, votes and scheduling are transactions.
 - **Reminders** are worked out from the user, the pods in Room and the setting in DataStore, then handed to
   WorkManager as one job per pod.
-- **Signing out** deletes cached groups and chat from the phone.
+- **Private chats** follow the group chat's pattern with their own listener. A chat is gone once it's ended
+  or either person is no longer in the open group; the app then deletes its messages on the server and
+  on the phone, and tries again on its next run until the server agrees.
+- **Signing out** deletes cached groups, chat and private chats from the phone.
 - **Who may do what** is enforced twice: in the app, and in [`firebase/firestore.rules`](firebase/firestore.rules),
   which only lets verified @bu.edu users read pods, limits each user to adding or removing themselves, and
   keeps a group and its chat to the people in it.
@@ -179,6 +188,9 @@ Note that `connectedDebugAndroidTest` uninstalls the app when it finishes, which
 - A group stores its members' names and ids, its chat and its proposals. Only its members can read the chat.
   Members can report a message, which only the reporter and we (in the Firebase console) can read, and
   block someone. Cached groups and chat leave the phone on sign-out.
+- A private chat stores the two people's names and ids and its messages. Only those two can read it, the
+  rules close it as soon as either leaves or the group closes, and its messages are deleted then. A report
+  of a private message keeps a copy of that message's text so it can be reviewed after the chat is gone.
 - Quick states and the host's note are stored on the pod, so any signed-in BU user who can see the pod
   can see them. Leaving a pod clears the leaver's state. Add to calendar hands the pod to the phone's
   calendar app; Reconvene doesn't read or write the calendar itself.

@@ -16,8 +16,11 @@ import com.reconvene.data.model.GroupProblem
 import com.reconvene.data.model.Pod
 import com.reconvene.data.repository.GroupRepository
 import com.reconvene.data.repository.PodRepository
+import com.reconvene.data.repository.PrivateChatRepository
 import com.reconvene.ui.components.minuteTicks
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -37,6 +41,7 @@ class GroupsViewModel(
     private val groupRepository: GroupRepository,
     authRepository: AuthRepository,
     podRepository: PodRepository,
+    private val chatRepository: PrivateChatRepository,
     private val clock: Clock,
     // Recomputes the screen each minute (minuteTicks in the app), so times stay current while it's open.
     private val ticks: Flow<Unit> = flowOf(Unit),
@@ -61,11 +66,28 @@ class GroupsViewModel(
         .map { pods -> pods.filter { pod -> pod.groupId != null } }
         .catch { emit(emptyList()) }
 
+    // Groups with a private message the viewer hasn't read. If chats can't be read, no card says so.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val unreadChatGroupIds: Flow<Set<String>> = authRepository.actingUser()
+        .flatMapLatest { user ->
+            if (user == null) {
+                flowOf(emptySet())
+            } else {
+                chatRepository.observeChats(user.uid).map { chats ->
+                    chats.filter { listed -> listed.isLive && listed.unread }.map { listed -> listed.chat.groupId }.toSet()
+                }
+            }
+        }
+        .catch { emit(emptySet()) }
+
     val uiState: StateFlow<GroupsUiState> =
         combine(groupRepository.observeGroups(), authRepository.actingUser(), syncStatus, busyGroupIds, sessions) {
                 groups, user, sync, busy, upcoming ->
             toUiState(groups, user, sync, busy, upcoming)
         }
+            .combine(unreadChatGroupIds) { state, unread ->
+                if (state is GroupsUiState.Content) state.copy(unreadChatGroupIds = unread) else state
+            }
             .catch { emit(GroupsUiState.Error) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GroupsUiState.Loading)
 
@@ -88,8 +110,18 @@ class GroupsViewModel(
         _message.value = null
     }
 
-    private suspend fun sync(uid: String) {
+    private suspend fun sync(uid: String) = coroutineScope {
         syncStatus.value = SyncStatus.RUNNING
+        // Private chats too, so a card can say one has a new message. A failure leaves them as stored.
+        launch {
+            try {
+                chatRepository.syncChats(uid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The private chat screen says when it can't load.
+            }
+        }
         try {
             groupRepository.syncGroups(uid) { syncStatus.value = SyncStatus.DONE }
         } catch (e: CancellationException) {
@@ -145,7 +177,14 @@ class GroupsViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as ReconveneApplication).container
-                GroupsViewModel(container.groupRepository, container.authRepository, container.podRepository, container.clock, minuteTicks(container.clock))
+                GroupsViewModel(
+                    container.groupRepository,
+                    container.authRepository,
+                    container.podRepository,
+                    container.chatRepository,
+                    container.clock,
+                    minuteTicks(container.clock),
+                )
             }
         }
     }

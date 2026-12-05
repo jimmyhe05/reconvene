@@ -45,6 +45,8 @@ class FakeGroupRemoteDataSource(
 
     override fun observeBlocked(uid: String): Flow<List<PodMember>> = blocked.map { byBlocker -> byBlocker[uid].orEmpty() }
 
+    override suspend fun fetchGroup(groupId: String): Group? = groups.value[groupId]
+
     override suspend fun createGroup(group: Group): Group {
         delay(delayMillis)
         groups.value[group.id]?.let { throw GroupActionException(GroupProblem.ALREADY_KEPT) }

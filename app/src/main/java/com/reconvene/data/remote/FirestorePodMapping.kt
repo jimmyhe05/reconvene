@@ -1,6 +1,5 @@
 package com.reconvene.data.remote
 
-import com.google.firebase.Timestamp
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
@@ -8,7 +7,6 @@ import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
 import com.reconvene.data.model.TIMER_MINUTES_MAX
 import com.reconvene.data.model.TimerKind
-import java.time.Instant
 import java.util.Date
 
 const val PODS_COLLECTION = "pods"
@@ -113,11 +111,4 @@ private fun timerFrom(value: Any?): PodTimer? {
     if (minutes !in 1..TIMER_MINUTES_MAX) return null
     val startedAt = instantOf(value[TimerFields.STARTED_AT]) ?: return null
     return PodTimer(kind, minutes, startedAt)
-}
-
-// Firestore returns timestamps as Timestamp; a Date is accepted too so the mapping can be tested on the JVM.
-private fun instantOf(value: Any?): Instant? = when (value) {
-    is Timestamp -> value.toDate().toInstant()
-    is Date -> value.toInstant()
-    else -> null
 }

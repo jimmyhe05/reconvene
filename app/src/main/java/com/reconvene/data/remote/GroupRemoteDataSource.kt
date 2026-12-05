@@ -19,6 +19,10 @@ interface GroupRemoteDataSource {
     // Who this user blocked, under the name they had when blocked.
     fun observeBlocked(uid: String): Flow<List<PodMember>>
 
+    // The group as the server has it now, or null when it's gone or this user can't read it any more.
+    // Throws when the server can't be reached.
+    suspend fun fetchGroup(groupId: String): Group?
+
     // The changes below wait for the server, which checks them against its own copy of the group.
     // They return the group as saved, or throw GroupActionException when the server's copy
     // doesn't allow the change.

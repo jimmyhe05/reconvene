@@ -20,8 +20,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.reconvene.R
 import com.reconvene.data.auth.LOCAL_USER
 import com.reconvene.data.auth.SignedInUser
+import com.reconvene.data.model.GroupMessage
+import com.reconvene.data.model.PodMember
 import com.reconvene.data.remote.sampleGroups
 import com.reconvene.data.remote.samplePods
+import com.reconvene.ui.chat.PrivateChatContent
+import com.reconvene.ui.chat.PrivateChatUiState
 import com.reconvene.ui.create.CreatePodContent
 import com.reconvene.ui.create.CreatePodUiState
 import com.reconvene.ui.create.newPodForm
@@ -151,6 +155,20 @@ class AccessibilityAuditTest {
         }
     }) {
         GroupContent(uiState = GroupUiState.Content(groups.first { it.id == "g3" }, emptyList(), LOCAL_USER.uid, now), onBack = {})
+    }
+
+    // A private chat with a reply, and one waiting for the first reply.
+    @Test
+    fun privateChat() = audit { PrivateChatContent(uiState = privateChat(waiting = false), onBack = {}) }
+
+    @Test
+    fun privateChatWaiting() = audit { PrivateChatContent(uiState = privateChat(waiting = true), onBack = {}) }
+
+    private fun privateChat(waiting: Boolean): PrivateChatUiState.Content {
+        val first = GroupMessage("m1", "chat", LOCAL_USER.uid, "You", "Want to go over problem 3?", now.minusSeconds(600))
+        val reply = GroupMessage("m2", "chat", "sample-maya", "Maya", "Sure, after class.", now.minusSeconds(60))
+        val messages = if (waiting) listOf(first) else listOf(first, reply)
+        return PrivateChatUiState.Content("Algorithms study group", PodMember("sample-maya", "Maya"), LOCAL_USER.uid, messages, now, true, waiting)
     }
 
     @Test

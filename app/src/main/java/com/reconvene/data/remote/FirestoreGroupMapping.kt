@@ -235,11 +235,11 @@ fun PodMember.toNewFirestoreBlock(): Map<String, Any> = mapOf(
 fun blockedFromFirestore(blockedUid: String, data: Map<String, Any?>): PodMember? =
     (data[BlockFields.NAME] as? String)?.let { name -> PodMember(blockedUid, name) }
 
-private fun membersOf(value: Any?): List<PodMember>? = (value as? Map<*, *>)
+internal fun membersOf(value: Any?): List<PodMember>? = (value as? Map<*, *>)
     ?.mapNotNull { (uid, name) -> if (uid is String && name is String) PodMember(uid, name) else null }
 
 // Firestore returns timestamps as Timestamp; a Date is accepted too so the mapping can be tested on the JVM.
-private fun instantOf(value: Any?): Instant? = when (value) {
+internal fun instantOf(value: Any?): Instant? = when (value) {
     is Timestamp -> value.toDate().toInstant()
     is Date -> value.toInstant()
     else -> null

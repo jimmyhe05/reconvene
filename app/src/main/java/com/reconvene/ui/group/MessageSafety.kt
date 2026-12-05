@@ -46,8 +46,9 @@ val ReportReason.labelRes: Int
     }
 
 // A button, not a long press, so it's easy to find and works with TalkBack and switch access.
+// onMessagePrivately is null where a private chat can't be offered.
 @Composable
-fun MessageMenu(authorName: String, onReport: () -> Unit, onBlock: () -> Unit) {
+fun MessageMenu(authorName: String, onReport: () -> Unit, onBlock: () -> Unit, onMessagePrivately: (() -> Unit)? = null) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -57,6 +58,15 @@ fun MessageMenu(authorName: String, onReport: () -> Unit, onBlock: () -> Unit) {
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onMessagePrivately != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.chat_message_privately, authorName)) },
+                    onClick = {
+                        open = false
+                        onMessagePrivately()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.group_report)) },
                 onClick = {

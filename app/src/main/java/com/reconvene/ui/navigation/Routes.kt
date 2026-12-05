@@ -22,6 +22,11 @@ data class PodDetailRoute(val podId: String, val walkMinutes: Int? = null, val j
 @Serializable
 data class GroupRoute(val groupId: String)
 
+// A private chat with otherUid in the group. The chat's id comes from the two people, so the route
+// works before the chat exists.
+@Serializable
+data class PrivateChatRoute(val groupId: String, val otherUid: String)
+
 @Serializable
 data object BlockedPeopleRoute
 

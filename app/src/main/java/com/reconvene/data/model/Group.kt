@@ -224,6 +224,7 @@ data class SessionProposal(
 
 data class GroupMessage(
     val id: String,
+    // The group's id, or the chat's id for a private message.
     val groupId: String,
     val authorUid: String,
     val authorName: String,

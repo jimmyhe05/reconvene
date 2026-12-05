@@ -38,6 +38,20 @@ rules_version = '2';
 //
 // Blocks (BlockFields), in users/{uid}/blocked/{blockedUid}. Only that user reads or changes their own
 // list, and can't block themselves. The blocked person is never told.
+//
+// Private chats (ChatFields in FirestoreChatMapping.kt, PrivateChat.kt), in chats/{chatId} with their
+// messages in chats/{chatId}/messages. Two members of an open group, one chat per pair per group, with
+// the id groupId_uid_uid (uids sorted). Only those two read it.
+// - Start: either of them, with their first message in the same write, under their names in the group,
+//   unless either has blocked the other. It lasts until the group's archivesAt at the latest.
+// - Send: while both are still members, the group is open, the chat isn't ended and neither has
+//   blocked the other. Whoever started it sends one message and waits until the other answers. Each
+//   message also stamps the chat with the server's time and who wrote it.
+// - End: either of them, at any time. The chat stays as a marker, so the same two can't start another.
+// - Messages are never changed. Once the chat is gone (ended, someone left, the group disbanded or
+//   read-only) either of them deletes its messages, and no one can read what's left. The chat itself
+//   stays as a marker. expiresAt is there for a TTL policy, which needs a billing account.
+// - A report of a private message keeps its text, since the chat is deleted later.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -87,7 +101,10 @@ service cloud.firestore {
       // A report that doesn't exist yet can be read, so the app can check before writing one.
       allow read: if isBuUser()
         && (resource == null || resource.data.reporterUid == request.auth.uid);
-      allow create: if isBuUser() && isValidReport(reportId, request.resource.data);
+      allow create: if isBuUser()
+        && (request.resource.data.keys().hasAny(['chatId'])
+            ? isValidChatReport(reportId, request.resource.data)
+            : isValidReport(reportId, request.resource.data));
       allow update, delete: if false;
     }
 
@@ -96,6 +113,26 @@ service cloud.firestore {
       allow create, update: if isBuUser() && request.auth.uid == uid
         && blockedUid != uid && blockedUid.size() <= 128
         && isValidBlock(request.resource.data);
+    }
+
+    match /chats/{chatId} {
+      // The app lists a user's chats with array-contains on access.
+      allow read: if isBuUser() && request.auth.uid in resource.data.access;
+      allow create: if isBuUser() && isValidNewChat(chatId, request.resource.data);
+      allow update: if isBuUser() && request.auth.uid in resource.data.access
+        && (isChatStamp(resource.data, request.resource.data)
+            || isEndChat(resource.data, request.resource.data));
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isBuUser() && request.auth.uid in chatData(chatId).access;
+        allow create: if isBuUser() && messageId.size() <= 64
+          && isValidChatMessage(chatId, request.resource.data);
+        // Only once the chat is gone, so neither can take back what they said while it's live.
+        allow delete: if isBuUser() && request.auth.uid in chatData(chatId).access
+          && !isLiveChat(chatData(chatId));
+        allow update: if false;
+      }
     }
 
     function groupData(groupId) {
@@ -375,6 +412,104 @@ service cloud.firestore {
         && after.disbandedAt == request.time;
     }
 
+    function chatData(chatId) {
+      return get(/databases/$(database)/documents/chats/$(chatId)).data;
+    }
+
+    function isNotBlocked(uid, otherUid) {
+      return !exists(/databases/$(database)/documents/users/$(uid)/blocked/$(otherUid))
+        && !exists(/databases/$(database)/documents/users/$(otherUid)/blocked/$(uid));
+    }
+
+    // Not ended, the group is open and both people are still in it.
+    function isLiveChat(chat) {
+      let group = groupData(chat.groupId);
+      return chat.ended == false && isOpen(group)
+        && chat.access[0] in group.members && chat.access[1] in group.members;
+    }
+
+    // Written with its first message (isValidChatMessage checks that one).
+    function isValidNewChat(chatId, chat) {
+      let uid = request.auth.uid;
+      let fields = ['groupId', 'people', 'access', 'startedBy', 'answered', 'ended', 'expiresAt',
+                    'lastMessageAt', 'lastMessageBy'];
+      let other = chat.access[0] == uid ? chat.access[1] : chat.access[0];
+      let group = groupData(chat.groupId);
+      return chat.keys().hasOnly(fields) && chat.keys().hasAll(fields)
+        && chat.groupId is string
+        && chat.access is list && chat.access.size() == 2
+        && chat.access[0] < chat.access[1]
+        && uid in chat.access
+        && chatId == chat.groupId + '_' + chat.access[0] + '_' + chat.access[1]
+        && chat.people is map && chat.people.keys().toSet() == chat.access.toSet()
+        && isLiveChat(chat)
+        && chat.people[uid] == group.members[uid]
+        && chat.people[other] == group.members[other]
+        && chat.startedBy == uid && chat.answered == false
+        && chat.expiresAt == group.archivesAt
+        && chat.lastMessageAt == request.time && chat.lastMessageBy == uid
+        && isNotBlocked(uid, other);
+    }
+
+    // The stamp a message adds to its chat. The other person's first message answers it.
+    function isChatStamp(before, after) {
+      let uid = request.auth.uid;
+      return after.diff(before).affectedKeys().hasOnly(['lastMessageAt', 'lastMessageBy', 'answered'])
+        && after.lastMessageAt == request.time
+        && after.lastMessageBy == uid
+        && after.answered == (before.answered || uid != before.startedBy)
+        && (uid != before.startedBy || before.answered)
+        && isLiveChat(before);
+    }
+
+    function isEndChat(before, after) {
+      return after.diff(before).affectedKeys().hasOnly(['ended'])
+        && before.ended == false
+        && after.ended == true;
+    }
+
+    // The chat as it is after this write, which stamps it. Whoever started it can only send the first
+    // message, written with the chat, until the other answers.
+    function isValidChatMessage(chatId, message) {
+      let uid = request.auth.uid;
+      let path = /databases/$(database)/documents/chats/$(chatId);
+      let chat = getAfter(path).data;
+      let other = chat.access[0] == uid ? chat.access[1] : chat.access[0];
+      let fields = ['authorUid', 'authorName', 'text', 'sentAt', 'expiresAt'];
+      return message.keys().hasOnly(fields) && message.keys().hasAll(fields)
+        && uid in chat.access
+        && isLiveChat(chat)
+        && message.authorUid == uid
+        && message.authorName == chat.people[uid]
+        && message.text is string && message.text.size() <= 500
+        && message.text.trim().size() >= 1
+        && message.sentAt == request.time
+        && message.expiresAt == chat.expiresAt
+        && chat.lastMessageAt == request.time && chat.lastMessageBy == uid
+        && (uid != chat.startedBy || chat.answered == true || !exists(path))
+        && isNotBlocked(uid, other);
+    }
+
+    function isReportReason(reason) {
+      return reason in ['HARASSMENT', 'SPAM', 'ACADEMIC_DISHONESTY', 'UNSAFE_MEETUP', 'OTHER'];
+    }
+
+    // One of the two people reports the other's message, keeping its text.
+    function isValidChatReport(reportId, report) {
+      let uid = request.auth.uid;
+      let fields = ['chatId', 'messageId', 'reporterUid', 'targetUid', 'text', 'reason', 'createdAt'];
+      let message = get(/databases/$(database)/documents/chats/$(report.chatId)/messages/$(report.messageId)).data;
+      return report.keys().hasOnly(fields) && report.keys().hasAll(fields)
+        && report.reporterUid == uid
+        && reportId == report.messageId + '_' + uid
+        && uid in chatData(report.chatId).access
+        && message.authorUid == report.targetUid
+        && report.targetUid != uid
+        && report.text == message.text
+        && isReportReason(report.reason)
+        && report.createdAt == request.time;
+    }
+
     // The reporter is a member of the group, and the person reported wrote the message and isn't them.
     function isValidReport(reportId, report) {
       let uid = request.auth.uid;
@@ -386,7 +521,7 @@ service cloud.firestore {
         && uid in groupData(report.groupId).members
         && message.authorUid == report.targetUid
         && report.targetUid != uid
-        && report.reason in ['HARASSMENT', 'SPAM', 'ACADEMIC_DISHONESTY', 'UNSAFE_MEETUP', 'OTHER']
+        && isReportReason(report.reason)
         && report.createdAt == request.time;
     }
 

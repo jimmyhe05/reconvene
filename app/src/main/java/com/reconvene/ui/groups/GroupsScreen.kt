@@ -170,6 +170,7 @@ fun GroupsContent(
                                 viewerUid = uiState.viewerUid,
                                 next = group.next(uiState.sessions, uiState.viewerUid, uiState.now),
                                 now = uiState.now,
+                                newPrivateMessage = group.id in uiState.unreadChatGroupIds,
                                 onOpen = { onOpenGroup(group.id) },
                             )
                         }
@@ -248,7 +249,14 @@ private fun InviteCard(group: Group, isBusy: Boolean, onAccept: () -> Unit, onDe
 // A group leads with who's in it and what's next, where a pod's row leads with when and where.
 // Tapping anywhere on the card opens the group. Invites can't be opened until they're accepted.
 @Composable
-private fun GroupCard(group: Group, viewerUid: String, next: GroupNext, now: Instant, onOpen: () -> Unit) {
+private fun GroupCard(
+    group: Group,
+    viewerUid: String,
+    next: GroupNext,
+    now: Instant,
+    onOpen: () -> Unit,
+    newPrivateMessage: Boolean = false,
+) {
     val openLabel = stringResource(R.string.group_open)
     GroupSurface(
         Modifier
@@ -264,6 +272,7 @@ private fun GroupCard(group: Group, viewerUid: String, next: GroupNext, now: Ins
             if (group.hostUid == viewerUid) Tag(stringResource(R.string.groups_host), accent = true)
         }
         Who(group, viewerUid)
+        if (newPrivateMessage) Tag(stringResource(R.string.groups_new_private_message), accent = true)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         NextSession(next, now)
     }

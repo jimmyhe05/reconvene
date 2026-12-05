@@ -17,10 +17,12 @@ import com.reconvene.R
 import com.reconvene.data.auth.LOCAL_USER
 import com.reconvene.data.auth.UnavailableAuthRepository
 import com.reconvene.data.local.ReconveneDatabase
+import com.reconvene.data.remote.FakeChatRemoteDataSource
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.remote.FakePodRemoteDataSource
 import com.reconvene.data.remote.sampleGroups
 import com.reconvene.data.remote.samplePods
+import com.reconvene.data.repository.OfflineFirstChatRepository
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.OfflineFirstPodRepository
 import com.reconvene.ui.theme.ReconveneTheme
@@ -56,15 +58,23 @@ class GroupsScreenTest {
     // Without Firebase settings the user is LOCAL_USER, who is in two sample groups and invited to one.
     @Test
     fun acceptingAnInviteMovesItIntoYourGroups() {
+        val groupRemote = FakeGroupRemoteDataSource(clock, delayMillis = 0)
         val repository = OfflineFirstGroupRepository(
             groupDao = database.groupDao(),
             messageDao = database.messageDao(),
             podDao = database.podDao(),
-            remote = FakeGroupRemoteDataSource(clock, delayMillis = 0),
+            remote = groupRemote,
+            clock = clock,
+        )
+        val chats = OfflineFirstChatRepository(
+            chatDao = database.chatDao(),
+            groupDao = database.groupDao(),
+            remote = FakeChatRemoteDataSource(groupRemote, clock, delayMillis = 0),
+            groups = groupRemote,
             clock = clock,
         )
         val pods = OfflineFirstPodRepository(database.podDao(), FakePodRemoteDataSource(clock), clock)
-        val viewModel = GroupsViewModel(repository, UnavailableAuthRepository, pods, clock)
+        val viewModel = GroupsViewModel(repository, UnavailableAuthRepository, pods, chats, clock)
         composeRule.setContent {
             ReconveneTheme {
                 GroupsScreen(onSignIn = {}, onOpenGroup = {}, viewModel = viewModel)

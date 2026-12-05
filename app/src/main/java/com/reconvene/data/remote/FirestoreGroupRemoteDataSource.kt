@@ -63,6 +63,15 @@ class FirestoreGroupRemoteDataSource(
         awaitClose { registration.remove() }
     }
 
+    // From the server, not the cache. The rules refuse the read once the user isn't in the group.
+    override suspend fun fetchGroup(groupId: String): Group? = try {
+        val snapshot = groups.document(groupId).get(Source.SERVER).await()
+        snapshot.data?.let { data -> groupFromFirestore(groupId, data) }
+    } catch (e: FirebaseFirestoreException) {
+        if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+        null
+    }
+
     // Reads the pod on the server too, so the group invites whoever is in it now, and fails if the
     // pod already has a group (the group's id is the pod's).
     override suspend fun createGroup(group: Group): Group = transaction {
