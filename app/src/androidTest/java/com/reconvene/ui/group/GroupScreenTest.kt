@@ -22,8 +22,10 @@ import com.reconvene.data.local.ReconveneDatabase
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
 import com.reconvene.data.model.SessionProposal
+import com.reconvene.data.remote.FakeChatRemoteDataSource
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.remote.FakePodRemoteDataSource
+import com.reconvene.data.repository.OfflineFirstChatRepository
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.OfflineFirstPodRepository
 import com.reconvene.ui.theme.ReconveneTheme
@@ -55,11 +57,19 @@ class GroupScreenTest {
     private val zone = ZoneId.of("America/New_York")
     private val clock = Clock.fixed(ZonedDateTime.of(2026, 11, 17, 10, 0, 0, 0, zone).toInstant(), zone)
     private val database = Room.inMemoryDatabaseBuilder(context, ReconveneDatabase::class.java).build()
+    private val groupRemote = FakeGroupRemoteDataSource(clock, delayMillis = 0)
     private val repository = OfflineFirstGroupRepository(
         groupDao = database.groupDao(),
         messageDao = database.messageDao(),
         podDao = database.podDao(),
-        remote = FakeGroupRemoteDataSource(clock, delayMillis = 0),
+        remote = groupRemote,
+        clock = clock,
+    )
+    private val chats = OfflineFirstChatRepository(
+        chatDao = database.chatDao(),
+        groupDao = database.groupDao(),
+        remote = FakeChatRemoteDataSource(groupRemote, clock, delayMillis = 0),
+        groups = groupRemote,
         clock = clock,
     )
     private val pods = OfflineFirstPodRepository(database.podDao(), FakePodRemoteDataSource(clock), clock)
@@ -82,7 +92,7 @@ class GroupScreenTest {
     private var wentBack = false
 
     private fun open(groupId: String) {
-        val viewModel = GroupViewModel(groupId, repository, pods, UnavailableAuthRepository, clock)
+        val viewModel = GroupViewModel(groupId, repository, pods, chats, UnavailableAuthRepository, clock)
         composeRule.setContent {
             ReconveneTheme {
                 GroupScreen(onBack = { wentBack = true }, viewModel = viewModel)
@@ -219,7 +229,7 @@ class GroupScreenTest {
     // As when the phone rotates: the screen is rebuilt from saved state, and the view model stays.
     @Test
     fun theTabADraftAndAnOpenDialogSurviveRotation() {
-        val viewModel = GroupViewModel("g1", repository, pods, UnavailableAuthRepository, clock)
+        val viewModel = GroupViewModel("g1", repository, pods, chats, UnavailableAuthRepository, clock)
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { ReconveneTheme { GroupScreen(onBack = {}, viewModel = viewModel) } }
         waitForText("Start with problems 3 and 4.")

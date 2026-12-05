@@ -21,6 +21,7 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.ReportReason
 import com.reconvene.data.repository.GroupRepository
 import com.reconvene.data.repository.PodRepository
+import com.reconvene.data.repository.PrivateChatRepository
 import com.reconvene.ui.components.minuteTicks
 import com.reconvene.ui.create.CreatePodForm
 import com.reconvene.ui.navigation.GroupRoute
@@ -48,6 +49,7 @@ class GroupViewModel(
     private val groupId: String,
     private val groupRepository: GroupRepository,
     private val podRepository: PodRepository,
+    private val chatRepository: PrivateChatRepository,
     authRepository: AuthRepository,
     private val clock: Clock,
     // Recomputes the screen each minute (minuteTicks in the app), so times stay current while it's open.
@@ -94,8 +96,15 @@ class GroupViewModel(
                         val now = clock.instant()
                         pods.filter { it.groupId == groupId && !it.canceled && it.endsAt > now }.sortedBy { it.startsAt }
                     }
-                combine(chat, sessions) { state, upcoming ->
-                    if (state is GroupUiState.Content) state.copy(sessions = upcoming) else state
+                // The viewer's private chats in this group, by who they're with.
+                val chats = chatRepository.observeChats(user.uid)
+                    .catch { emit(emptyList()) }
+                    .map { listed ->
+                        listed.filter { item -> item.chat.groupId == groupId }
+                            .associateBy { item -> item.chat.other(user.uid).uid }
+                    }
+                combine(chat, sessions, chats) { state, upcoming, privateChats ->
+                    if (state is GroupUiState.Content) state.copy(sessions = upcoming, chats = privateChats) else state
                 }
             }
         }
@@ -127,13 +136,15 @@ class GroupViewModel(
         groupRepository.report(groupId, messageId, user.uid, reason)
     }
 
-    // Saved with the name their messages show, so Profile can list them to unblock.
+    // Saved with the name their messages show, so Profile can list them to unblock. Any private chat
+    // with them is deleted too.
     fun block(blockedUid: String) = runAction(GroupNotice.BLOCKED) { user ->
         val content = uiState.value as? GroupUiState.Content
         val name = content?.messages?.firstOrNull { it.authorUid == blockedUid }?.authorName
             ?: content?.group?.members?.firstOrNull { it.uid == blockedUid }?.name
             ?: throw GroupActionException(GroupProblem.NOT_FOUND)
         groupRepository.block(user.uid, PodMember(blockedUid, name))
+        chatRepository.endChatsWith(user.uid, blockedUid)
     }
 
     fun propose(form: CreatePodForm) = runAction(GroupNotice.PROPOSED) { user ->
@@ -182,6 +193,16 @@ class GroupViewModel(
     private suspend fun sync(uid: String) = coroutineScope {
         chatSyncFailed.value = false
         launch { reportingFailure { groupRepository.syncGroups(uid) } }
+        // For the Members tab's unread dots. A failure here leaves the chats as stored.
+        launch {
+            try {
+                chatRepository.syncChats(uid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The private chat screen says when it can't load.
+            }
+        }
         // Brings in sessions scheduled on someone else's phone. Offline it shows the ones stored.
         launch {
             try {
@@ -253,6 +274,7 @@ class GroupViewModel(
         GroupUiState.Content(
             group = group,
             messages = messages.filterNot { it.authorUid in blocked },
+            blocked = blocked,
             viewerUid = user.uid,
             now = clock.instant(),
             chatSyncFailed = syncFailed,
@@ -268,6 +290,7 @@ class GroupViewModel(
                     groupId = createSavedStateHandle().toRoute<GroupRoute>().groupId,
                     groupRepository = container.groupRepository,
                     podRepository = container.podRepository,
+                    chatRepository = container.chatRepository,
                     authRepository = container.authRepository,
                     clock = container.clock,
                     ticks = minuteTicks(container.clock),
