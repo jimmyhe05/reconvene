@@ -32,6 +32,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.reconvene.ui.chat.PrivateChatScreen
 import com.reconvene.ui.create.CreatePodScreen
 import com.reconvene.ui.discover.DiscoverScreen
 import com.reconvene.ui.group.GroupScreen
@@ -43,6 +44,7 @@ import com.reconvene.ui.navigation.GroupRoute
 import com.reconvene.ui.navigation.GroupsRoute
 import com.reconvene.ui.navigation.MeetingSafelyRoute
 import com.reconvene.ui.navigation.PodDetailRoute
+import com.reconvene.ui.navigation.PrivateChatRoute
 import com.reconvene.ui.navigation.ProfileRoute
 import com.reconvene.ui.navigation.TopLevelDestination
 import com.reconvene.ui.pod.PodDetailScreen
@@ -130,6 +132,9 @@ fun ReconveneApp(podToOpen: String? = null, onPodOpened: () -> Unit = {}) {
                     onBack = dropUnlessResumed { navController.popBackStack() },
                     onOpenPod = { podId -> navController.navigate(PodDetailRoute(podId)) { launchSingleTop = true } },
                 )
+            }
+            composable<PrivateChatRoute> {
+                PrivateChatScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable<BlockedPeopleRoute> {
                 BlockedPeopleScreen(onBack = dropUnlessResumed { navController.popBackStack() })
