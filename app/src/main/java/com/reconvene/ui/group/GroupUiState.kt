@@ -8,6 +8,7 @@ import com.reconvene.data.model.GroupProblem
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.SCHEDULE_YES_MIN
 import com.reconvene.data.model.SessionProposal
+import com.reconvene.data.repository.ListedChat
 import java.time.Instant
 
 sealed interface GroupUiState {
@@ -29,6 +30,10 @@ sealed interface GroupUiState {
         val isBusy: Boolean = false,
         // Pods this group scheduled that haven't ended, soonest first.
         val sessions: List<Pod> = emptyList(),
+        // The viewer's private chats in this group, ended markers included, by the other person's uid.
+        val chats: Map<String, ListedChat> = emptyMap(),
+        // Everyone the viewer blocked, who can't be messaged.
+        val blocked: Set<String> = emptySet(),
     ) : GroupUiState {
         val isHost: Boolean
             get() = group.hostUid == viewerUid
@@ -53,6 +58,24 @@ sealed interface GroupUiState {
         // The host asked the viewer to take over, and is waiting for an answer.
         val handoverToYou: Boolean
             get() = !isReadOnly && group.hostHandover?.uid == viewerUid
+
+        // A member other than the viewer can be messaged privately once, while the group is open. An
+        // ended chat leaves a marker, so the same two people can't start another here.
+        fun canMessage(uid: String): Boolean {
+            val existing = chats[uid]
+            return !isReadOnly && uid != viewerUid && group.isMember(uid) && uid !in blocked &&
+                (existing == null || existing.isLive)
+        }
+
+        // The live chat with uid, if there is one.
+        fun chatWith(uid: String): ListedChat? {
+            val existing = chats[uid]
+            return if (existing != null && existing.isLive) existing else null
+        }
+
+        // Someone wrote to the viewer privately in this group, and they haven't opened it yet.
+        val hasUnreadChat: Boolean
+            get() = chats.values.any { listed -> listed.isLive && listed.unread }
     }
 }
 
