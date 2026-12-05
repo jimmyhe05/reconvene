@@ -118,6 +118,7 @@ fun GroupScreen(
         onNoticeShown = viewModel::noticeShown,
         modifier = modifier,
         onOpenPod = onOpenPod,
+        onMessagePrivately = onOpenPrivateChat,
     )
 }
 
@@ -139,6 +140,7 @@ fun GroupContent(
     notice: GroupNotice? = null,
     onNoticeShown: () -> Unit = {},
     onOpenPod: (podId: String) -> Unit = {},
+    onMessagePrivately: (uid: String) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val noticeText = notice?.let { stringResource(it.textRes) }
@@ -198,7 +200,9 @@ fun GroupContent(
                             onSelect = { tab = it },
                         )
                         when (tab) {
-                            GroupTab.CHAT -> Chat(uiState, draft, { draft = it }, onRetrySync, onSend, onRetryMessage, onReport, onBlock)
+                            GroupTab.CHAT -> Chat(
+                                uiState, draft, { draft = it }, onRetrySync, onSend, onRetryMessage, onReport, onBlock, onMessagePrivately,
+                            )
                             GroupTab.PLAN -> GroupPlan(uiState, onVote, onSchedule, onPropose, onOpenPod = onOpenPod)
                             GroupTab.MEMBERS -> GroupMembers(uiState, memberActions)
                         }
@@ -294,6 +298,7 @@ private fun Chat(
     onRetryMessage: (messageId: String) -> Unit,
     onReport: (messageId: String, ReportReason) -> Unit,
     onBlock: (uid: String) -> Unit,
+    onMessagePrivately: (uid: String) -> Unit,
 ) {
     // The message being reported or whose author is being blocked, by id, so it survives rotation.
     var reportingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -331,6 +336,12 @@ private fun Chat(
                         onRetry = { onRetryMessage(message.id) },
                         onReport = { reportingId = message.id },
                         onBlock = { blockingId = message.id },
+                        // Only for someone still in the group, while it's open.
+                        onMessagePrivately = if (uiState.canMessage(message.authorUid)) {
+                            { onMessagePrivately(message.authorUid) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
