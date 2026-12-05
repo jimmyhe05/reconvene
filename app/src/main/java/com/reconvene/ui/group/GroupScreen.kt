@@ -116,6 +116,7 @@ fun GroupScreen(
         ),
         notice = notice,
         onNoticeShown = viewModel::noticeShown,
+        onChatShown = viewModel::chatShown,
         modifier = modifier,
         onOpenPod = onOpenPod,
         onMessagePrivately = onOpenPrivateChat,
@@ -141,6 +142,7 @@ fun GroupContent(
     onNoticeShown: () -> Unit = {},
     onOpenPod: (podId: String) -> Unit = {},
     onMessagePrivately: (uid: String) -> Unit = {},
+    onChatShown: () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val noticeText = notice?.let { stringResource(it.textRes) }
@@ -192,12 +194,18 @@ fun GroupContent(
                     var tab by rememberSaveable { mutableStateOf(GroupTab.CHAT) }
                     // Kept above the tabs, so checking the Plan tab doesn't throw away a half-written message.
                     var draft by rememberSaveable { mutableStateOf("") }
+                    // Whatever arrives while the chat is on screen is seen.
+                    val newest = uiState.messages.lastOrNull()?.id
+                    LaunchedEffect(tab, newest, uiState.unreadMessages) {
+                        if (tab == GroupTab.CHAT) onChatShown()
+                    }
                     Column(Modifier.fillMaxSize()) {
                         GroupTabRow(
                             tab = tab,
                             needsYourVote = uiState.needsYourVote,
                             needsYourAnswer = uiState.handoverToYou,
                             newPrivateMessage = uiState.hasUnreadChat,
+                            newMessages = uiState.unreadMessages,
                             onSelect = { tab = it },
                         )
                         when (tab) {
@@ -217,9 +225,9 @@ fun GroupContent(
 
 private enum class GroupTab { CHAT, PLAN, MEMBERS }
 
-// Tabs, not one long page, so the chat keeps its height at large font sizes. Plan shows a dot while
-// there's a session waiting for the viewer's answer, and Members while the host asks them to take over
-// or someone wrote to them privately.
+// Tabs, not one long page, so the chat keeps its height at large font sizes. Chat shows a dot for
+// messages the viewer hasn't seen, Plan while there's a session waiting for their answer, and Members
+// while the host asks them to take over or someone wrote to them privately.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GroupTabRow(
@@ -227,8 +235,10 @@ private fun GroupTabRow(
     needsYourVote: Boolean,
     needsYourAnswer: Boolean,
     newPrivateMessage: Boolean,
+    newMessages: Boolean,
     onSelect: (GroupTab) -> Unit,
 ) {
+    val chatLabel = stringResource(if (newMessages) R.string.group_tab_chat_new_messages else R.string.group_tab_chat)
     val planLabel = stringResource(if (needsYourVote) R.string.group_tab_plan_needs_vote else R.string.group_tab_plan)
     val membersLabel = stringResource(
         when {
@@ -241,7 +251,12 @@ private fun GroupTabRow(
         Tab(
             selected = tab == GroupTab.CHAT,
             onClick = { onSelect(GroupTab.CHAT) },
-            text = { TabLabel(stringResource(R.string.group_tab_chat)) },
+            modifier = Modifier.semantics { contentDescription = chatLabel },
+            text = {
+                BadgedBox(badge = { if (newMessages) Badge() }) {
+                    TabLabel(stringResource(R.string.group_tab_chat))
+                }
+            },
         )
         Tab(
             selected = tab == GroupTab.PLAN,
