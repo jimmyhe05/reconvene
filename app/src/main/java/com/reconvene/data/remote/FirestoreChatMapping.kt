@@ -23,7 +23,7 @@ object ChatFields {
     const val ANSWERED = "answered"
     const val ENDED = "ended"
 
-    // Firestore's TTL policy deletes the chat, and each message, at this time.
+    // The group's end of semester, for a Firestore TTL policy if the project ever has billing.
     const val EXPIRES_AT = "expiresAt"
 
     // Set by the server with each message.

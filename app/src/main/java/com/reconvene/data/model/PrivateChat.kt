@@ -15,7 +15,8 @@ data class PrivateChat(
     // False until the other person sends their first message. Until then the one who started it
     // can't send a second.
     val answered: Boolean,
-    // The group's archivesAt. Firestore deletes what's left of the chat then.
+    // The group's archivesAt. Stored so a Firestore TTL policy could delete what's left then, which
+    // needs billing; the free plan has none, so the app deletes the messages.
     val expiresAt: Instant,
     // Ended by either of them, or by a block. Its messages are deleted; this marker stays.
     val ended: Boolean = false,

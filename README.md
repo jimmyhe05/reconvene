@@ -28,9 +28,10 @@ This is the app for our final submission (December 8, 2026).
 - Blocking someone hides their messages for you only. They stay in the group and still see yours.
 - Private chats have no notifications: a new message shows only when the app is open. Once a private
   chat is ended, the same two people can't start another in that group.
-- Without a server, the app deletes a private chat's messages when it next sees the chat is gone, and
-  Firestore deletes what's left when the semester ends. Until then, a gone chat's messages can stay on
-  the server, where no one can read them.
+- Without a server, a private chat's messages are deleted by the app of either person, the next time it
+  runs and sees the chat is gone. If neither opens the app again, the messages stay on the server, where
+  the rules let no one read them. The empty marker of an ended chat is never deleted. A Firestore TTL
+  policy on `expiresAt` would clean both up, but it needs billing, which the project doesn't have.
 - A reminder can arrive a few minutes late when the phone is dozing.
 
 ## Team
@@ -101,8 +102,8 @@ flowchart TB
 - **Reminders** are worked out from the user, the pods in Room and the setting in DataStore, then handed to
   WorkManager as one job per pod.
 - **Private chats** follow the group chat's pattern with their own listener. A chat is gone once it's ended
-  or either person is no longer in the open group; the app then deletes its messages, and a Firestore
-  TTL policy on `expiresAt` (the group's end of semester) cleans up anything left.
+  or either person is no longer in the open group; the app then deletes its messages on the server and
+  on the phone, and tries again on its next run until the server agrees.
 - **Signing out** deletes cached groups, chat and private chats from the phone.
 - **Who may do what** is enforced twice: in the app, and in [`firebase/firestore.rules`](firebase/firestore.rules),
   which only lets verified @bu.edu users read pods, limits each user to adding or removing themselves, and

@@ -49,8 +49,8 @@ rules_version = '2';
 //   message also stamps the chat with the server's time and who wrote it.
 // - End: either of them, at any time. The chat stays as a marker, so the same two can't start another.
 // - Messages are never changed. Once the chat is gone (ended, someone left, the group disbanded or
-//   read-only) either of them deletes its messages. The chats themselves are never deleted by the app;
-//   Firestore's TTL removes chats and messages at expiresAt.
+//   read-only) either of them deletes its messages, and no one can read what's left. The chat itself
+//   stays as a marker. expiresAt is there for a TTL policy, which needs a billing account.
 // - A report of a private message keeps its text, since the chat is deleted later.
 service cloud.firestore {
   match /databases/{database}/documents {
