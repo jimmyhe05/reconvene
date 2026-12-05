@@ -80,6 +80,14 @@ class GroupsViewModel(
         }
         .catch { emit(emptySet()) }
 
+    // Groups whose chat has a message the viewer hasn't seen. If that can't be read, no card says so.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val unreadMessageGroupIds: Flow<Set<String>> = authRepository.actingUser()
+        .flatMapLatest { user ->
+            if (user == null) flowOf(emptySet()) else groupRepository.observeUnreadGroupIds(user.uid)
+        }
+        .catch { emit(emptySet()) }
+
     val uiState: StateFlow<GroupsUiState> =
         combine(groupRepository.observeGroups(), authRepository.actingUser(), syncStatus, busyGroupIds, sessions) {
                 groups, user, sync, busy, upcoming ->
@@ -87,6 +95,9 @@ class GroupsViewModel(
         }
             .combine(unreadChatGroupIds) { state, unread ->
                 if (state is GroupsUiState.Content) state.copy(unreadChatGroupIds = unread) else state
+            }
+            .combine(unreadMessageGroupIds) { state, unread ->
+                if (state is GroupsUiState.Content) state.copy(unreadMessageGroupIds = unread) else state
             }
             .catch { emit(GroupsUiState.Error) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GroupsUiState.Loading)
@@ -112,6 +123,17 @@ class GroupsViewModel(
 
     private suspend fun sync(uid: String) = coroutineScope {
         syncStatus.value = SyncStatus.RUNNING
+        // Each group's newest message, so a card can say its chat has new ones. A failure leaves the
+        // cards as they are.
+        launch {
+            try {
+                groupRepository.syncLatestMessages(uid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The group's own chat says when it can't load.
+            }
+        }
         // Private chats too, so a card can say one has a new message. A failure leaves them as stored.
         launch {
             try {

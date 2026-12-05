@@ -28,6 +28,8 @@ sealed interface GroupsUiState {
         val sessions: List<Pod> = emptyList(),
         // Groups where someone wrote to the viewer privately and they haven't opened it yet.
         val unreadChatGroupIds: Set<String> = emptySet(),
+        // Groups whose chat has a message the viewer hasn't seen.
+        val unreadMessageGroupIds: Set<String> = emptySet(),
     ) : GroupsUiState
 }
 

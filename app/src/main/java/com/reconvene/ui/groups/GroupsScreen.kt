@@ -171,6 +171,7 @@ fun GroupsContent(
                                 next = group.next(uiState.sessions, uiState.viewerUid, uiState.now),
                                 now = uiState.now,
                                 newPrivateMessage = group.id in uiState.unreadChatGroupIds,
+                                newMessages = group.id in uiState.unreadMessageGroupIds,
                                 onOpen = { onOpenGroup(group.id) },
                             )
                         }
@@ -256,6 +257,7 @@ private fun GroupCard(
     now: Instant,
     onOpen: () -> Unit,
     newPrivateMessage: Boolean = false,
+    newMessages: Boolean = false,
 ) {
     val openLabel = stringResource(R.string.group_open)
     GroupSurface(
@@ -272,7 +274,13 @@ private fun GroupCard(
             if (group.hostUid == viewerUid) Tag(stringResource(R.string.groups_host), accent = true)
         }
         Who(group, viewerUid)
-        if (newPrivateMessage) Tag(stringResource(R.string.groups_new_private_message), accent = true)
+        if (newMessages || newPrivateMessage) {
+            // Wraps, so both fit at large font sizes.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (newMessages) Tag(stringResource(R.string.groups_new_messages), accent = true)
+                if (newPrivateMessage) Tag(stringResource(R.string.groups_new_private_message), accent = true)
+            }
+        }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         NextSession(next, now)
     }

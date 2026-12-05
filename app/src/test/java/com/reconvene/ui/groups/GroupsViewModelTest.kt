@@ -79,6 +79,20 @@ class GroupsViewModelTest {
         assertEquals(setOf("g1"), viewModel.content().unreadChatGroupIds)
     }
 
+    // Maya wrote last in g1 and you answered last in g3, as in the sample data.
+    @Test
+    fun aGroupWithMessagesYouHaventSeenSaysSo() = runTest {
+        val viewModel = viewModel()
+        watch(viewModel)
+        runCurrent()
+        assertEquals(setOf("g1"), viewModel.content().unreadMessageGroupIds)
+
+        repository.markChatRead("g1")
+        runCurrent()
+
+        assertTrue(viewModel.content().unreadMessageGroupIds.isEmpty())
+    }
+
     @Test
     fun signedOutAsksToSignIn() = runTest {
         val viewModel = viewModel(user = null)
