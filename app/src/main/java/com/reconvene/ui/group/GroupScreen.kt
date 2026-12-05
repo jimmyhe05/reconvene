@@ -197,6 +197,7 @@ fun GroupContent(
                             tab = tab,
                             needsYourVote = uiState.needsYourVote,
                             needsYourAnswer = uiState.handoverToYou,
+                            newPrivateMessage = uiState.hasUnreadChat,
                             onSelect = { tab = it },
                         )
                         when (tab) {
@@ -217,12 +218,25 @@ fun GroupContent(
 private enum class GroupTab { CHAT, PLAN, MEMBERS }
 
 // Tabs, not one long page, so the chat keeps its height at large font sizes. Plan shows a dot while
-// there's a session waiting for the viewer's answer, and Members while the host asks them to take over.
+// there's a session waiting for the viewer's answer, and Members while the host asks them to take over
+// or someone wrote to them privately.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GroupTabRow(tab: GroupTab, needsYourVote: Boolean, needsYourAnswer: Boolean, onSelect: (GroupTab) -> Unit) {
+private fun GroupTabRow(
+    tab: GroupTab,
+    needsYourVote: Boolean,
+    needsYourAnswer: Boolean,
+    newPrivateMessage: Boolean,
+    onSelect: (GroupTab) -> Unit,
+) {
     val planLabel = stringResource(if (needsYourVote) R.string.group_tab_plan_needs_vote else R.string.group_tab_plan)
-    val membersLabel = stringResource(if (needsYourAnswer) R.string.group_tab_members_needs_answer else R.string.group_tab_members)
+    val membersLabel = stringResource(
+        when {
+            needsYourAnswer -> R.string.group_tab_members_needs_answer
+            newPrivateMessage -> R.string.group_tab_members_new_message
+            else -> R.string.group_tab_members
+        },
+    )
     PrimaryTabRow(selectedTabIndex = tab.ordinal) {
         Tab(
             selected = tab == GroupTab.CHAT,
@@ -244,7 +258,7 @@ private fun GroupTabRow(tab: GroupTab, needsYourVote: Boolean, needsYourAnswer: 
             onClick = { onSelect(GroupTab.MEMBERS) },
             modifier = Modifier.semantics { contentDescription = membersLabel },
             text = {
-                BadgedBox(badge = { if (needsYourAnswer) Badge() }) {
+                BadgedBox(badge = { if (needsYourAnswer || newPrivateMessage) Badge() }) {
                     TabLabel(stringResource(R.string.group_tab_members))
                 }
             },
