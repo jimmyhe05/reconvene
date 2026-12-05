@@ -134,6 +134,7 @@ class AccessibilityAuditTest {
         )
     }
 
+    // With a group that has both new messages and a new private message.
     @Test
     fun groups() = audit {
         GroupsContent(
@@ -142,6 +143,8 @@ class AccessibilityAuditTest {
                 groups = groups.filter { it.isMember(LOCAL_USER.uid) },
                 viewerUid = LOCAL_USER.uid,
                 now = now,
+                unreadChatGroupIds = setOf("g1"),
+                unreadMessageGroupIds = setOf("g1"),
             ),
         )
     }
@@ -154,7 +157,10 @@ class AccessibilityAuditTest {
             composeRule.onRoot().tryPerformAccessibilityChecks()
         }
     }) {
-        GroupContent(uiState = GroupUiState.Content(groups.first { it.id == "g3" }, emptyList(), LOCAL_USER.uid, now), onBack = {})
+        GroupContent(
+            uiState = GroupUiState.Content(groups.first { it.id == "g3" }, emptyList(), LOCAL_USER.uid, now, unreadMessages = true),
+            onBack = {},
+        )
     }
 
     // A private chat with a reply, and one waiting for the first reply.
