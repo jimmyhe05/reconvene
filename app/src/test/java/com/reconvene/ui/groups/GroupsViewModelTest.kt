@@ -5,11 +5,14 @@ import com.reconvene.data.auth.SignedInUser
 import com.reconvene.data.model.Group
 import com.reconvene.data.model.GroupActionException
 import com.reconvene.data.model.GroupProblem
+import com.reconvene.data.remote.FakeChatRemoteDataSource
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.remote.FakePodRemoteDataSource
 import com.reconvene.data.remote.GroupRemoteDataSource
+import com.reconvene.data.repository.OfflineFirstChatRepository
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.OfflineFirstPodRepository
+import com.reconvene.testing.FakeChatDao
 import com.reconvene.testing.FakeGroupDao
 import com.reconvene.testing.FakeMessageDao
 import com.reconvene.testing.GroupTestPodDao
@@ -27,6 +30,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
@@ -44,12 +48,14 @@ class GroupsViewModelTest {
     private val clock = Clock.fixed(ZonedDateTime.of(2026, 11, 17, 10, 0, 0, 0, zone).toInstant(), zone)
     private val remote = ControlledRemote(FakeGroupRemoteDataSource(clock, delayMillis = 0))
     private val messageDao = FakeMessageDao()
+    private val groupDao = FakeGroupDao(messageDao)
     private val repository =
-        OfflineFirstGroupRepository(FakeGroupDao(messageDao), messageDao, GroupTestPodDao(), remote, clock) { "new" }
+        OfflineFirstGroupRepository(groupDao, messageDao, GroupTestPodDao(), remote, clock) { "new" }
+    private val chats = OfflineFirstChatRepository(FakeChatDao(), groupDao, FakeChatRemoteDataSource(remote, clock, delayMillis = 0), remote, clock)
 
     // The sample groups are built around LOCAL_USER: in g1 and g3, invited to g2.
     private fun viewModel(user: SignedInUser? = LOCAL_USER) =
-        GroupsViewModel(repository, TestAuthRepository(user), OfflineFirstPodRepository(GroupTestPodDao(), FakePodRemoteDataSource(clock), clock), clock)
+        GroupsViewModel(repository, TestAuthRepository(user), OfflineFirstPodRepository(GroupTestPodDao(), FakePodRemoteDataSource(clock), clock), chats, clock)
 
     // uiState only updates while something collects it, as the screen does.
     private fun TestScope.watch(viewModel: GroupsViewModel) {
@@ -59,6 +65,19 @@ class GroupsViewModelTest {
     private fun GroupsViewModel.content() = uiState.value as GroupsUiState.Content
 
     private fun names(groups: List<Group>) = groups.map { it.name }
+
+    @Test
+    fun aGroupWithAnUnreadPrivateMessageSaysSo() = runTest {
+        val viewModel = viewModel()
+        watch(viewModel)
+        runCurrent()
+        assertTrue(viewModel.content().unreadChatGroupIds.isEmpty())
+
+        chats.start("g1", "sample-maya", LOCAL_USER.uid, "Free after class?")
+        runCurrent()
+
+        assertEquals(setOf("g1"), viewModel.content().unreadChatGroupIds)
+    }
 
     @Test
     fun signedOutAsksToSignIn() = runTest {

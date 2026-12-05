@@ -156,6 +156,7 @@
     <string name="groups_next_when">%1$s, %2$s</string>
     <string name="groups_next_line">%1$s · %2$s</string>
     <string name="groups_needs_answer">Needs your answer</string>
+    <string name="groups_new_private_message">New private message</string>
     <string name="groups_next_none">No next session yet. Anyone in the group can propose one.</string>
     <string name="groups_how_to_start">To start another group, tap Keep this group on a running pod you host.</string>
     <string name="groups_invited_by">Invited by %1$s · %2$s</string>
