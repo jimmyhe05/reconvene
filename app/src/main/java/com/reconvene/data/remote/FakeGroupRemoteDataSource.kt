@@ -15,6 +15,7 @@ import com.reconvene.data.model.semesterAt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.time.Clock
@@ -42,6 +43,9 @@ class FakeGroupRemoteDataSource(
 
     override fun observeMessages(groupId: String): Flow<List<GroupMessage>> =
         messages.map { all -> all.filter { message -> message.groupId == groupId }.sortedBy { message -> message.sentAt } }
+
+    override fun observeLatestMessage(groupId: String): Flow<GroupMessage?> =
+        observeMessages(groupId).map { chat -> chat.lastOrNull() }.distinctUntilChanged()
 
     override fun observeBlocked(uid: String): Flow<List<PodMember>> = blocked.map { byBlocker -> byBlocker[uid].orEmpty() }
 

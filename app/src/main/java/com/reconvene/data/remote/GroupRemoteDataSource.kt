@@ -16,6 +16,10 @@ interface GroupRemoteDataSource {
     // A message the server doesn't have yet comes back as SENDING.
     fun observeMessages(groupId: String): Flow<List<GroupMessage>>
 
+    // Just the newest message, or null for an empty chat, so the Groups tab can tell what's new
+    // without loading every chat.
+    fun observeLatestMessage(groupId: String): Flow<GroupMessage?>
+
     // Who this user blocked, under the name they had when blocked.
     fun observeBlocked(uid: String): Flow<List<PodMember>>
 
