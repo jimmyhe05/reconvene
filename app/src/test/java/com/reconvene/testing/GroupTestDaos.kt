@@ -2,8 +2,10 @@ package com.reconvene.testing
 
 import com.reconvene.data.local.GroupDao
 import com.reconvene.data.local.GroupEntity
+import com.reconvene.data.local.GroupReadEntity
 import com.reconvene.data.local.MessageDao
 import com.reconvene.data.local.MessageEntity
+import com.reconvene.data.local.NewestByAuthor
 import com.reconvene.data.local.PodDao
 import com.reconvene.data.local.PodEntity
 import com.reconvene.data.model.MessageStatus
@@ -30,6 +32,12 @@ class FakeMessageDao : MessageDao {
         rows.update { all -> all[id]?.let { all + (id to it.copy(status = status)) } ?: all }
     }
 
+    override fun observeNewestByAuthor(): Flow<List<NewestByAuthor>> = rows.map { all ->
+        all.values.filter { message -> message.status == MessageStatus.SENT }
+            .groupBy { message -> message.groupId to message.authorUid }
+            .map { (key, messages) -> NewestByAuthor(key.first, key.second, messages.maxOf { message -> message.sentAt }) }
+    }
+
     override suspend fun deleteForGroup(groupId: String) {
         rows.update { all -> all.filterValues { it.groupId != groupId } }
     }
@@ -37,6 +45,19 @@ class FakeMessageDao : MessageDao {
 
 class FakeGroupDao(private val messages: FakeMessageDao) : GroupDao() {
     private val rows = MutableStateFlow<Map<String, GroupEntity>>(emptyMap())
+    private val reads = MutableStateFlow<Map<String, GroupReadEntity>>(emptyMap())
+
+    override fun observeReads(): Flow<List<GroupReadEntity>> = reads.map { all -> all.values.toList() }
+
+    override suspend fun getRead(groupId: String): GroupReadEntity? = reads.value[groupId]
+
+    override suspend fun upsertRead(read: GroupReadEntity) {
+        reads.update { all -> all + (read.groupId to read) }
+    }
+
+    override suspend fun deleteAllReads() {
+        reads.value = emptyMap()
+    }
 
     override fun observeAll(): Flow<List<GroupEntity>> =
         rows.map { all -> all.values.sortedBy { it.name.lowercase() } }

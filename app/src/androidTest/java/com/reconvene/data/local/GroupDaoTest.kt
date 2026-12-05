@@ -125,4 +125,30 @@ class GroupDaoTest {
         assertEquals(listOf("early", "late"), chat.map { it.id })
         assertEquals(MessageStatus.FAILED, chat.last().status)
     }
+
+    // Only messages the server has count, so a message still sending can't move the time on.
+    @Test
+    fun newestByAuthorCountsOnlySentMessages() = runTest {
+        val sending = message("sending", "g", 300).copy(status = MessageStatus.SENDING)
+        val fromSam = message("sam", "g", 30).copy(authorUid = sam.uid, authorName = sam.name)
+        messageDao.upsertAll(listOf(message("early", "g", 0), message("late", "g", 60), sending, fromSam).map { it.toEntity() })
+
+        val newest = messageDao.observeNewestByAuthor().first().sortedBy { it.authorUid }
+
+        assertEquals(
+            listOf(NewestByAuthor("g", maya.uid, noon.plusSeconds(60)), NewestByAuthor("g", sam.uid, noon.plusSeconds(30))),
+            newest,
+        )
+    }
+
+    @Test
+    fun readTimesAreKeptApartFromGroupsAndClearedOnSignOut() = runTest {
+        groupDao.upsertRead(GroupReadEntity("g1", noon))
+        groupDao.replaceAll(listOf(group("g1").toEntity()))
+        assertEquals(noon, groupDao.getRead("g1")?.lastReadAt)
+
+        groupDao.clear()
+
+        assertEquals(emptyList<GroupReadEntity>(), groupDao.observeReads().first())
+    }
 }

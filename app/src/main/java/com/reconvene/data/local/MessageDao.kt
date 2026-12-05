@@ -21,6 +21,11 @@ interface MessageDao {
     @Query("UPDATE messages SET status = :status WHERE id = :id")
     suspend fun setStatus(id: String, status: MessageStatus)
 
+    // Each author's newest message in each group, counting only messages the server has, so every time
+    // is the server's.
+    @Query("SELECT groupId, authorUid, MAX(sentAt) AS sentAt FROM messages WHERE status = 'SENT' GROUP BY groupId, authorUid")
+    fun observeNewestByAuthor(): Flow<List<NewestByAuthor>>
+
     @Query("DELETE FROM messages WHERE groupId = :groupId")
     suspend fun deleteForGroup(groupId: String)
 }
