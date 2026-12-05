@@ -86,6 +86,7 @@ fun GroupScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenPod: (podId: String) -> Unit = {},
+    onOpenPrivateChat: (otherUid: String) -> Unit = {},
     viewModel: GroupViewModel = viewModel(factory = GroupViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,6 +112,7 @@ fun GroupScreen(
             onWithdrawHandover = viewModel::withdrawHandover,
             onAcceptHandover = viewModel::acceptHandover,
             onDisband = viewModel::disband,
+            onMessage = onOpenPrivateChat,
         ),
         notice = notice,
         onNoticeShown = viewModel::noticeShown,

@@ -32,6 +32,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.reconvene.ui.chat.PrivateChatScreen
 import com.reconvene.ui.create.CreatePodScreen
 import com.reconvene.ui.discover.DiscoverScreen
@@ -127,10 +128,14 @@ fun ReconveneApp(podToOpen: String? = null, onPodOpened: () -> Unit = {}) {
                     onOpenGroup = { groupId -> navController.navigate(GroupRoute(groupId)) { launchSingleTop = true } },
                 )
             }
-            composable<GroupRoute> {
+            composable<GroupRoute> { entry ->
+                val groupId = entry.toRoute<GroupRoute>().groupId
                 GroupScreen(
                     onBack = dropUnlessResumed { navController.popBackStack() },
                     onOpenPod = { podId -> navController.navigate(PodDetailRoute(podId)) { launchSingleTop = true } },
+                    onOpenPrivateChat = { otherUid ->
+                        navController.navigate(PrivateChatRoute(groupId, otherUid)) { launchSingleTop = true }
+                    },
                 )
             }
             composable<PrivateChatRoute> {
