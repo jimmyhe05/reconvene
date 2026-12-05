@@ -5,7 +5,6 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.testing.testPod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Ignore
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -35,7 +34,6 @@ class SemesterRecordTest {
         )
     }
 
-    @Ignore("Semester dates are fixed to fall 2026")
     @Test
     fun lastFallsPodsDoNotCountNextSemester() {
         val spring = Instant.parse("2027-02-10T19:00:00Z")
@@ -48,7 +46,7 @@ class SemesterRecordTest {
     @Test
     fun countsGroupsTheUserIsInButNotInvitesOrDisbanded() {
         val host = PodMember("host", "Host")
-        val mine = Group(id = "g1", name = "Mine", course = null, fromPodId = "g1", hostUid = host.uid, members = listOf(host, me))
+        val mine = Group(id = "g1", name = "Mine", course = null, fromPodId = "g1", hostUid = host.uid, members = listOf(host, me), archivesAt = Instant.parse("2026-12-20T05:00:00Z"))
         val invite = mine.copy(id = "g2", members = listOf(host), invited = listOf(me))
         val gone = mine.copy(id = "g3", disbanded = true)
 

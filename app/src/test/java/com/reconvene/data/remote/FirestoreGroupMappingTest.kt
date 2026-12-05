@@ -9,7 +9,6 @@ import com.reconvene.data.model.MessageStatus
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
 import com.reconvene.data.model.ReportReason
-import com.reconvene.data.model.SEMESTER_END
 import com.reconvene.data.model.SessionProposal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,6 +32,7 @@ class FirestoreGroupMappingTest {
         members = listOf(maya, ben),
         invited = listOf(ana),
         hostHandover = ben,
+        archivesAt = Instant.parse("2026-12-20T05:00:00Z"),
     )
 
     @Test
@@ -48,7 +48,7 @@ class FirestoreGroupMappingTest {
         assertEquals(listOf("ana", "ben", "maya"), data[GroupFields.ACCESS])
         assertEquals(mapOf("maya" to "Maya", "ben" to "Ben"), data[GroupFields.MEMBERS])
         assertEquals(mapOf("uid" to "ben", "name" to "Ben"), data[GroupFields.HANDOVER])
-        assertEquals(Date.from(SEMESTER_END), data[GroupFields.ARCHIVES_AT])
+        assertEquals(Date.from(group.archivesAt), data[GroupFields.ARCHIVES_AT])
         assertNull(data[GroupFields.KEPT_BY_UID])
         assertEquals("maya", group.toNewFirestoreGroup()[GroupFields.KEPT_BY_UID])
     }

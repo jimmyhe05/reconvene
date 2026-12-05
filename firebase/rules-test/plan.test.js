@@ -4,9 +4,10 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
+import { semesterEnd } from './semester.js';
 
-// SEMESTER_END in Group.kt: the end of Dec 19, 2026 in Boston.
-const SEMESTER_END = Timestamp.fromMillis(1797742800000);
+// When the semester today is in ends, which is when a group kept today becomes read-only.
+const SEMESTER_END = semesterEnd();
 const MINUTE = 60 * 1000;
 
 // Fixed for the whole run, so a proposal written in a test matches the one seeded before it.

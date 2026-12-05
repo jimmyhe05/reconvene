@@ -46,7 +46,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reconvene.R
 import com.reconvene.data.auth.LOCAL_USER
 import com.reconvene.data.model.Group
-import com.reconvene.data.model.SEMESTER_END
+import com.reconvene.data.model.semesterAt
 import com.reconvene.data.remote.sampleGroups
 import com.reconvene.ui.components.EmptyState
 import com.reconvene.ui.components.Initials
@@ -175,7 +175,7 @@ fun GroupsContent(
                         }
                         item(key = "another-group") { MutedNote(stringResource(R.string.groups_how_to_start)) }
                     }
-                    item(key = "private-note") { PrivateNote(uiState.groups.firstOrNull()?.archivesAt ?: SEMESTER_END) }
+                    item(key = "private-note") { PrivateNote(semesterAt(uiState.now).end) }
                 }
             }
         }

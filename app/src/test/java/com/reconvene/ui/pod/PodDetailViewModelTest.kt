@@ -349,7 +349,7 @@ class PodDetailViewModelTest {
     fun aKeepTheServerRefusesSaysThePodCantBeKept() = runTest {
         store(running)
         // Kept already, from another phone or before a handover, so it isn't cached here.
-        groupRemote.createGroup(running.toNewGroup("Earlier"))
+        groupRemote.createGroup(running.toNewGroup("Earlier", now))
         val viewModel = viewModel()
         watch(viewModel)
 

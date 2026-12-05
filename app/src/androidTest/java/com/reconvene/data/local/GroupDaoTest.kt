@@ -50,6 +50,7 @@ class GroupDaoTest {
         fromPodId = "pod-$id",
         hostUid = maya.uid,
         members = listOf(maya),
+        archivesAt = Instant.parse("2026-12-20T05:00:00Z"),
     )
 
     private fun message(id: String, groupId: String, secondsAfterNoon: Long = 0) = GroupMessage(

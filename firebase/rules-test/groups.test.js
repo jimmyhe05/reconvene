@@ -19,9 +19,10 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
+import { semesterEnd } from './semester.js';
 
-// SEMESTER_END in Group.kt: the end of Dec 19, 2026 in Boston.
-const SEMESTER_END = Timestamp.fromMillis(1797742800000);
+// When the semester today is in ends, which is when a group kept today becomes read-only.
+const SEMESTER_END = semesterEnd();
 const MINUTE = 60 * 1000;
 
 let env;
@@ -139,6 +140,9 @@ describe('keeping a pod as a group', () => {
     await seed('pods/p1', pod());
     const maya = as('maya');
     await assertFails(setDoc(doc(maya, 'groups/p1'), newGroup({ archivesAt: Timestamp.fromMillis(SEMESTER_END.toMillis() + MINUTE) })));
+    await assertFails(setDoc(doc(maya, 'groups/p1'), newGroup({ archivesAt: Timestamp.fromMillis(SEMESTER_END.toMillis() - MINUTE) })));
+    // Not into the semester after this one either.
+    await assertFails(setDoc(doc(maya, 'groups/p1'), newGroup({ archivesAt: semesterEnd(SEMESTER_END.toMillis()) })));
     await assertFails(setDoc(doc(maya, 'groups/p1'), newGroup({ handover: { uid: 'ana', name: 'Ana' } })));
     await assertFails(setDoc(doc(maya, 'groups/p1'), newGroup({ pinned: true })));
   });

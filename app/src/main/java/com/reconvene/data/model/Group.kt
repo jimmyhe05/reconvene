@@ -2,8 +2,6 @@ package com.reconvene.data.model
 
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
 
 // Limits for groups. firebase/firestore.rules checks the same numbers.
 const val GROUP_SIZE_MAX = 50
@@ -13,12 +11,6 @@ const val MESSAGE_MAX = 500
 
 // The host can schedule a proposed session once this many people say they can come.
 const val SCHEDULE_YES_MIN = 2
-
-// Fall 2026 starts Sept 1 in Boston. Profile counts the user's pods from then.
-val SEMESTER_START: Instant = LocalDateTime.of(2026, 9, 1, 0, 0).atZone(ZoneId.of("America/New_York")).toInstant()
-
-// Groups last the semester. After the end of Dec 19, 2026 in Boston they're read-only.
-val SEMESTER_END: Instant = LocalDateTime.of(2026, 12, 20, 0, 0).atZone(ZoneId.of("America/New_York")).toInstant()
 
 // A semester-long group kept from a pod. Only the pod's host can keep it, and everyone else in the
 // pod is invited; nobody is added without accepting.
@@ -35,7 +27,8 @@ data class Group(
     // The member the host asked to take over. The host can't leave until someone accepts.
     val hostHandover: PodMember? = null,
     val proposal: SessionProposal? = null,
-    val archivesAt: Instant = SEMESTER_END,
+    // Groups last the semester they were kept in, then they're read-only.
+    val archivesAt: Instant,
     // A disbanded group stays on the server but nobody can read its chat or change it.
     val disbanded: Boolean = false,
 ) {
@@ -279,21 +272,20 @@ enum class GroupProblem {
 class GroupActionException(val problem: GroupProblem, val latest: Group? = null) :
     Exception("Group action refused: $problem")
 
-// Only the pod's host can keep it as a group, while it's running and before the semester ends, with
-// someone else in it to invite. The group's id is the pod's, so the server can't hold two groups for one
+// Only the pod's host can keep it as a group, while it's running, with someone else in it to invite. The group's id is the pod's, so the server can't hold two groups for one
 // pod; ALREADY_KEPT comes from there.
 fun Pod.keepProblem(uid: String, name: String, now: Instant): GroupProblem? = when {
     uid != hostUid -> GroupProblem.NOT_HOST
     canceled || now < startsAt || now >= endsAt -> GroupProblem.NOT_RUNNING
-    now >= SEMESTER_END -> GroupProblem.ARCHIVED
     members.none { member -> member.uid != hostUid } -> GroupProblem.NOBODY_TO_INVITE
     members.size > GROUP_SIZE_MAX -> GroupProblem.FULL
     name.trim().length !in GROUP_NAME_MIN..GROUP_NAME_MAX -> GroupProblem.BAD_NAME
     else -> null
 }
 
-// Everyone else in the pod is invited; nobody is added without accepting.
-fun Pod.toNewGroup(name: String): Group {
+// Everyone else in the pod is invited; nobody is added without accepting. The group lasts until the
+// semester it's kept in ends.
+fun Pod.toNewGroup(name: String, now: Instant): Group {
     val host = members.first { member -> member.uid == hostUid }
     return Group(
         id = id,
@@ -303,6 +295,7 @@ fun Pod.toNewGroup(name: String): Group {
         hostUid = hostUid,
         members = listOf(host),
         invited = members.filterNot { member -> member.uid == hostUid },
+        archivesAt = semesterAt(now).end,
     )
 }
 

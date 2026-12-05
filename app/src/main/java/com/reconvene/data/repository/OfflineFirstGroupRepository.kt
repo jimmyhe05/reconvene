@@ -72,7 +72,7 @@ class OfflineFirstGroupRepository(
         val pod = podDao.getById(podId)?.toPod() ?: throw GroupActionException(GroupProblem.NOT_FOUND)
         pod.keepProblem(uid, name, now())?.let { problem -> throw GroupActionException(problem) }
         if (groupDao.getById(podId) != null) throw GroupActionException(GroupProblem.ALREADY_KEPT)
-        val saved = remote.createGroup(pod.toNewGroup(name))
+        val saved = remote.createGroup(pod.toNewGroup(name, now()))
         groupDao.upsertAll(listOf(saved.toEntity()))
         return saved.id
     }

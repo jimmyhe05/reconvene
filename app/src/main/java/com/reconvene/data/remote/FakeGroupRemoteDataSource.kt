@@ -11,6 +11,7 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
 import com.reconvene.data.model.SessionProposal
+import com.reconvene.data.model.semesterAt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,6 +131,7 @@ fun sampleGroups(clock: Clock): List<Group> {
     fun tomorrowAt(hour: Int, minute: Int = 0): Instant = tomorrow.atTime(hour, minute).atZone(clock.zone).toInstant()
     val maya = sampleMember("Maya")
     val jordan = sampleMember("Jordan")
+    val semesterEnd = semesterAt(clock.instant()).end
     return listOf(
         Group(
             id = "g1",
@@ -138,6 +140,7 @@ fun sampleGroups(clock: Clock): List<Group> {
             fromPodId = "a1",
             hostUid = maya.uid,
             members = listOf(maya, YOU, jordan, sampleMember("Sam")),
+            archivesAt = semesterEnd,
             proposal = SessionProposal(
                 id = "g1-next",
                 startsAt = tomorrowAt(16),
@@ -157,6 +160,7 @@ fun sampleGroups(clock: Clock): List<Group> {
             hostUid = sampleMember("Theo").uid,
             members = listOf(sampleMember("Theo"), sampleMember("Chen")),
             invited = listOf(YOU),
+            archivesAt = semesterEnd,
         ),
         Group(
             id = "g3",
@@ -165,6 +169,7 @@ fun sampleGroups(clock: Clock): List<Group> {
             fromPodId = "a4",
             hostUid = YOU.uid,
             members = listOf(YOU, sampleMember("Noah"), sampleMember("Priya")),
+            archivesAt = semesterEnd,
         ),
     )
 }

@@ -14,9 +14,10 @@ import {
   Timestamp,
   updateDoc,
 } from 'firebase/firestore';
+import { semesterEnd } from './semester.js';
 
-// SEMESTER_END in Group.kt: the end of Dec 19, 2026 in Boston.
-const SEMESTER_END = Timestamp.fromMillis(1797742800000);
+// When the semester today is in ends, which is when a group kept today becomes read-only.
+const SEMESTER_END = semesterEnd();
 
 let env;
 
