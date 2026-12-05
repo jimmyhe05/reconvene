@@ -358,7 +358,7 @@ private fun Chat(
 }
 
 @Composable
-private fun SyncFailedBanner(onRetry: () -> Unit) {
+internal fun SyncFailedBanner(onRetry: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
             modifier = Modifier
@@ -381,13 +381,14 @@ private fun SyncFailedBanner(onRetry: () -> Unit) {
 // The author, time, status and text are read as one item. Retry and the menu for other people's
 // messages sit outside it as their own buttons.
 @Composable
-private fun MessageRow(
+internal fun MessageRow(
     message: GroupMessage,
     isMine: Boolean,
     now: Instant,
     onRetry: () -> Unit,
     onReport: () -> Unit,
     onBlock: () -> Unit,
+    onMessagePrivately: (() -> Unit)? = null,
 ) {
     val author = if (isMine) stringResource(R.string.group_you) else message.authorName
     val status = when (message.status) {
@@ -428,7 +429,7 @@ private fun MessageRow(
                 }
             }
         }
-        if (!isMine) MessageMenu(message.authorName, onReport, onBlock)
+        if (!isMine) MessageMenu(message.authorName, onReport, onBlock, onMessagePrivately)
     }
 }
 
@@ -446,7 +447,7 @@ private fun messageTime(sentAt: Instant, now: Instant, zone: ZoneId = ZoneId.sys
 }
 
 @Composable
-private fun Composer(draft: String, onDraftChange: (String) -> Unit, onSend: (String) -> Unit) {
+internal fun Composer(draft: String, onDraftChange: (String) -> Unit, onSend: (String) -> Unit) {
     Column {
         HorizontalDivider()
         Row(
