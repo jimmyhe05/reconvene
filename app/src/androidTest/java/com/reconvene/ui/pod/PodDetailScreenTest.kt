@@ -300,9 +300,16 @@ class PodDetailScreenTest {
         composeRule.onNode(hasText(context.getString(R.string.keep_group_confirm)) and hasAnyAncestor(isDialog()))
             .performClick()
 
-        // Room answers on its own threads, so wait for the section to go instead of assuming it has.
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText(keepThisGroup).fetchSemanticsNodes().isEmpty() }
-        composeRule.onNodeWithText(context.getString(R.string.pod_group_kept)).assertIsDisplayed()
+        // The button turns to Keeping group at once, but the save runs on threads the test can't see,
+        // so wait for its result: the message, then the section gone.
+        val kept = context.getString(R.string.pod_group_kept)
+        val keeping = context.getString(R.string.keep_group_keeping)
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText(kept).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText(kept).assertIsDisplayed()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(keepThisGroup).fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText(keeping).fetchSemanticsNodes().isEmpty()
+        }
         val group = runBlocking { groupRepository.observeGroups().first().single() }
         assertEquals("Algo crew", group.name)
         assertEquals(listOf(maya), group.invited)
