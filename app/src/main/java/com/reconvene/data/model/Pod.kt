@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
 
-// Joining closes this long before a pod ends.
+// Joining closes this long before a pod ends, but never before it starts. See Pod.joinClosesAt.
 val JOIN_CUTOFF: Duration = Duration.ofMinutes(10)
 
 // Longest display name stored on a pod. firebase/firestore.rules checks the same limit.
@@ -64,9 +64,14 @@ data class Pod(
 
     fun hasMember(uid: String): Boolean = members.any { member -> member.uid == uid }
 
+    // JOIN_CUTOFF before the end, or the start for a pod shorter than that, so it can still be joined
+    // until it starts. firebase/firestore.rules checks the same time.
+    val joinClosesAt: Instant
+        get() = maxOf(startsAt, endsAt.minus(JOIN_CUTOFF))
+
     // Why someone who isn't in the pod can't join it now, or null if they can.
     fun joinProblem(now: Instant): PodActionProblem? = when {
-        canceled || now >= endsAt.minus(JOIN_CUTOFF) -> PodActionProblem.CLOSED
+        canceled || now >= joinClosesAt -> PodActionProblem.CLOSED
         isFull -> PodActionProblem.FULL
         else -> null
     }

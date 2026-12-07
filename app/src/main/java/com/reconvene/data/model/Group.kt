@@ -216,7 +216,7 @@ data class SessionProposal(
     fun goingWith(host: PodMember): List<PodMember> = listOf(host) + yes.filterNot { voter -> voter.uid == host.uid }
 
     companion object {
-        val MIN_SESSION: Duration = Duration.ofMinutes(30)
+        val MIN_SESSION: Duration = Duration.ofMinutes(5)
         val MAX_SESSION: Duration = Duration.ofHours(4)
         val START_WINDOW: Duration = Duration.ofDays(7)
     }

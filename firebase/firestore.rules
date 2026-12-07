@@ -4,7 +4,7 @@ rules_version = '2';
 // - Create: the creator must be the host and the only member. Or a group's host schedules the group's
 //   proposal: the pod matches it, everyone who said they can come is in, and the same write clears it.
 // - Update: a user may add or remove only themselves in members. Joining stops at capacity and
-//   10 minutes before the end. The host can't leave. Leaving also clears the leaver's quick state.
+//   10 minutes before the end, or at the start for a shorter pod. The host can't leave. Leaving also clears the leaver's quick state.
 // - Quick states: someone going sets or clears only their own, HERE or LATE, until the pod ends.
 // - Host note: only the host writes or removes it, up to 140 characters, until the pod ends.
 // - Cancel: only the host, only canceled going from false to true, and only before the pod ends.
@@ -177,7 +177,7 @@ service cloud.firestore {
         && pod.meetingPoint is string && pod.meetingPoint.size() >= 3 && pod.meetingPoint.size() <= 80
         && pod.startsAt is timestamp && pod.endsAt is timestamp
         && pod.endsAt > request.time
-        && length >= 30 * minute && length <= 240 * minute
+        && length >= 5 * minute && length <= 240 * minute
         && pod.startsAt.toMillis() <= request.time.toMillis() + 7 * 24 * 60 * minute
         && pod.capacity is int && pod.capacity >= 2 && pod.capacity <= 50
         && pod.hostUid == request.auth.uid
@@ -200,7 +200,7 @@ service cloud.firestore {
         && isMemberName(after.members[uid])
         && after.members.size() <= before.capacity
         && before.canceled == false
-        && request.time < before.endsAt - duration.value(10, 'm');
+        && (request.time < before.endsAt - duration.value(10, 'm') || request.time < before.startsAt);
     }
 
     // Only the user's own key is removed from members, and from states if they set one.
@@ -558,7 +558,7 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/pods/$(proposal.id))
         && proposal.startsAt is timestamp && proposal.endsAt is timestamp
         && proposal.endsAt > request.time
-        && proposal.endsAt.toMillis() - proposal.startsAt.toMillis() >= 30 * minute
+        && proposal.endsAt.toMillis() - proposal.startsAt.toMillis() >= 5 * minute
         && proposal.endsAt.toMillis() - proposal.startsAt.toMillis() <= 240 * minute
         && proposal.startsAt.toMillis() <= request.time.toMillis() + 7 * 24 * 60 * minute
         && proposal.building is string && proposal.building.size() >= 1 && proposal.building.size() <= 80

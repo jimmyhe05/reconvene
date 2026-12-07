@@ -225,17 +225,17 @@ fun CreatePodContent(
             FormSection(stringResource(R.string.create_preview)) {
                 PodPreview(pod = uiState.preview, now = uiState.now)
             }
+            CreateAction(
+                problem = when {
+                    uiState.signInRequired -> stringResource(R.string.create_sign_in_required)
+                    uiState.saveFailed -> stringResource(R.string.create_save_failed)
+                    !errors.isEmpty -> stringResource(R.string.create_fix_errors)
+                    else -> null
+                },
+                isSaving = uiState.isSaving,
+                onCreate = onCreate,
+            )
         }
-        CreateBar(
-            problem = when {
-                uiState.signInRequired -> stringResource(R.string.create_sign_in_required)
-                uiState.saveFailed -> stringResource(R.string.create_save_failed)
-                !errors.isEmpty -> stringResource(R.string.create_fix_errors)
-                else -> null
-            },
-            isSaving = uiState.isSaving,
-            onCreate = onCreate,
-        )
     }
 }
 
@@ -272,33 +272,28 @@ private fun PodPreview(pod: Pod, now: Instant) {
     )
 }
 
-// Stays at the bottom of the screen, under the scrolling form, so Create is always in reach.
+// The last thing in the form, after the preview, so it scrolls with the form instead of staying on
+// screen where it's easy to tap by mistake.
 @Composable
-private fun CreateBar(problem: String?, isSaving: Boolean, onCreate: () -> Unit) {
-    Column {
-        HorizontalDivider()
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+private fun CreateAction(problem: String?, isSaving: Boolean, onCreate: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (problem != null) {
+            Text(
+                text = problem,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        Button(
+            shape = MaterialTheme.shapes.small,
+            onClick = onCreate,
+            enabled = !isSaving,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
         ) {
-            if (problem != null) {
-                Text(
-                    text = problem,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-            Button(
-                shape = MaterialTheme.shapes.small,
-                onClick = onCreate,
-                enabled = !isSaving,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) {
-                Text(stringResource(R.string.action_create_pod))
-            }
+            Text(stringResource(R.string.action_create_pod))
         }
     }
 }

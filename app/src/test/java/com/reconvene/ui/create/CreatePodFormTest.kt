@@ -68,14 +68,15 @@ class CreatePodFormTest {
     }
 
     @Test
-    fun timeMustBeAfterStartNotOverAndBetweenHalfAnHourAndFourHours() {
+    fun timeMustBeAfterStartNotOverAndBetweenFiveMinutesAndFourHours() {
         val now = at(14, 0).toInstant()
         fun timeError(start: LocalTime, end: LocalTime) =
             validForm.copy(startTime = start, endTime = end).validate(now, zone).time
 
         assertEquals(FormError.END_NOT_AFTER_START, timeError(LocalTime.of(15, 0), LocalTime.of(15, 0)))
         assertEquals(FormError.ALREADY_OVER, timeError(LocalTime.of(12, 0), LocalTime.of(13, 0)))
-        assertEquals(FormError.TOO_SHORT, timeError(LocalTime.of(15, 0), LocalTime.of(15, 20)))
+        assertEquals(FormError.TOO_SHORT, timeError(LocalTime.of(15, 0), LocalTime.of(15, 4)))
+        assertNull(timeError(LocalTime.of(15, 0), LocalTime.of(15, 5)))
         assertEquals(FormError.TOO_LONG, timeError(LocalTime.of(15, 0), LocalTime.of(19, 30)))
         assertNull(timeError(LocalTime.of(13, 30), LocalTime.of(15, 0)))
     }
@@ -182,7 +183,7 @@ class CreatePodFormTest {
         assertEquals(LocalTime.of(23, 59), late.endTime)
         assertNull(late.validate(at(14, 0).toInstant(), zone).time)
 
-        val tooLate = validForm.withStartTime(LocalTime.of(23, 45))
+        val tooLate = validForm.withStartTime(LocalTime.of(23, 56))
         assertEquals(LocalTime.of(23, 59), tooLate.endTime)
         assertEquals(FormError.TOO_SHORT, tooLate.validate(at(14, 0).toInstant(), zone).time)
     }

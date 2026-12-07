@@ -46,6 +46,15 @@ class PodTest {
     }
 
     @Test
+    fun aPodShorterThanTheCutoffCanBeJoinedUntilItStarts() {
+        val short = testPod(startsAt = start, durationMinutes = 5)
+
+        assertEquals(start, short.joinClosesAt)
+        assertNull(short.joinProblem(start.minusSeconds(1)))
+        assertEquals(PodActionProblem.CLOSED, short.joinProblem(start))
+    }
+
+    @Test
     fun onlyTheHostCanCancelAndOnlyBeforeTheEnd() {
         assertNull(pod.cancelProblem("host", start.plus(Duration.ofMinutes(59))))
         assertEquals(PodActionProblem.CLOSED, pod.cancelProblem("host", start.plus(Duration.ofMinutes(60))))

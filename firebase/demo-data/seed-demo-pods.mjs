@@ -197,7 +197,7 @@ function check(pod) {
   if (pod.title.length < 3 || pod.title.length > 60) problems.push('title must be 3 to 60 characters');
   if (pod.course && pod.course.length > 20) problems.push('course must be up to 20 characters');
   if (pod.meetingPoint.length < 3 || pod.meetingPoint.length > 80) problems.push('meeting point must be 3 to 80 characters');
-  if (pod.minutes < 30 || pod.minutes > 240) problems.push('must last 30 minutes to 4 hours');
+  if (pod.minutes < 5 || pod.minutes > 240) problems.push('must last 5 minutes to 4 hours');
   if (pod.capacity < 2 || pod.capacity > 50) problems.push('capacity must be 2 to 50');
   if (people > pod.capacity) problems.push(`${people} people but room for ${pod.capacity}`);
   if (!['QUIET', 'TALK'].includes(pod.mode)) problems.push('mode must be QUIET or TALK');

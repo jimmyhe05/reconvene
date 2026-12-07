@@ -132,7 +132,7 @@ describe('proposing the next session', () => {
   test('within a new pod\'s limits', async () => {
     await seed('groups/g1', group());
     for (const p of [
-      proposal({ length: 20 }),
+      proposal({ length: 4 }),
       proposal({ length: 5 * 60 }),
       proposal({ startsIn: -120 }),
       proposal({ startsIn: 8 * 24 * 60 }),
@@ -143,6 +143,11 @@ describe('proposing the next session', () => {
     ]) {
       await assertFails(propose('ana', p));
     }
+  });
+
+  test('as short as 5 minutes, like a new pod', async () => {
+    await seed('groups/g1', group());
+    await assertSucceeds(propose('ana', proposal({ length: 5 })));
   });
 
   test('not with the id of a pod that exists', async () => {
