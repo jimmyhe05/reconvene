@@ -4,14 +4,14 @@
     <string name="nav_groups">Groups</string>
     <string name="nav_profile">Profile</string>
 
-    <string name="discover_title">Study pods</string>
+    <string name="discover_title">Pods</string>
     <string name="discover_loading">Loading pods</string>
     <string name="discover_empty_title">Nothing scheduled right now</string>
     <string name="discover_empty_body">Start one and others can join.</string>
     <string name="discover_error_title">Couldn\'t load pods</string>
     <string name="discover_error_body">Check your connection and try again.</string>
     <string name="action_retry">Try again</string>
-    <string name="discover_signed_out_title">Sign in to find study pods</string>
+    <string name="discover_signed_out_title">Sign in to find pods</string>
     <string name="discover_signed_out_body">Pods are only for BU students. Sign in with your BU Google account to see and join them.</string>
     <string name="action_sign_in">Sign in</string>
     <string name="discover_search">Search pods</string>
