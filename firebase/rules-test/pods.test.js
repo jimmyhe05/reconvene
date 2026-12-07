@@ -61,3 +61,20 @@ describe('a new pod\'s vibe', () => {
     await assertSucceeds(getDoc(doc(as('ana'), 'pods/old')));
   });
 });
+
+describe('a new pod\'s length', () => {
+  function lasting(minutes) {
+    const start = Date.now() + 10 * MINUTE;
+    return newPod({ startsAt: Timestamp.fromMillis(start), endsAt: Timestamp.fromMillis(start + minutes * MINUTE) });
+  }
+
+  test('5 minutes to 4 hours is allowed', async () => {
+    await assertSucceeds(setDoc(doc(as('maya'), 'pods/five'), lasting(5)));
+    await assertSucceeds(setDoc(doc(as('maya'), 'pods/four-hours'), lasting(240)));
+  });
+
+  test('shorter or longer is not', async () => {
+    await assertFails(setDoc(doc(as('maya'), 'pods/four'), lasting(4)));
+    await assertFails(setDoc(doc(as('maya'), 'pods/long'), lasting(241)));
+  });
+});
