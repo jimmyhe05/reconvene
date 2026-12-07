@@ -23,7 +23,7 @@ const val CAPACITY_MIN = 2
 const val CAPACITY_MAX = 50
 
 const val START_WINDOW_DAYS = 7
-val MIN_DURATION: Duration = Duration.ofMinutes(30)
+val MIN_DURATION: Duration = Duration.ofMinutes(5)
 val MAX_DURATION: Duration = Duration.ofHours(4)
 
 // Most likely picks first. The form also takes any other building, typed in.
@@ -120,7 +120,7 @@ val DEFAULT_DURATION: Duration = Duration.ofMinutes(90)
 private val LAST_END_TIME: LocalTime = LocalTime.of(23, 59)
 
 // The lengths offered as chips, covering MIN_DURATION to MAX_DURATION.
-val LENGTH_CHOICES: List<Duration> = listOf(30L, 60L, 90L, 120L, 180L, 240L).map { Duration.ofMinutes(it) }
+val LENGTH_CHOICES: List<Duration> = listOf(15L, 30L, 60L, 90L, 120L, 180L, 240L).map { Duration.ofMinutes(it) }
 
 private const val START_SLOT_COUNT = 4
 private val LATER_DAY_SLOTS = listOf(LocalTime.of(10, 0), LocalTime.of(13, 0), LocalTime.of(16, 0), LocalTime.of(19, 0))
