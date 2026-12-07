@@ -145,7 +145,7 @@ Collection `pods`, document id = pod id (a UUID made on the device).
 | `course` | string or null | up to 20 characters |
 | `building` | string | |
 | `meetingPoint` | string | 3 to 80 characters |
-| `startsAt`, `endsAt` | timestamp | 30 minutes to 4 hours apart; start within 7 days |
+| `startsAt`, `endsAt` | timestamp | 5 minutes to 4 hours apart; start within 7 days |
 | `capacity` | number | 2 to 50 |
 | `hostUid` | string | Firebase Auth uid of the host, who made the pod |
 | `hostName` | string | the host's Google name, 1 to 40 characters |
