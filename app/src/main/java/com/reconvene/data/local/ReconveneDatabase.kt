@@ -4,7 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
-// Version 2 added host uid and members, version 3 groups and their chat, version 5 the study timer,
+// Version 2 added host uid and members, version 3 groups and their chat, version 5 the focus timer,
 // version 6 private chats, version 7 when each group's chat was last read. Room is only a cache of Firestore, so AppContainer rebuilds it on a version
 // change instead of migrating; everything comes back on the next refresh or sync.
 @Database(

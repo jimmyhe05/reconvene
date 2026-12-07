@@ -16,7 +16,7 @@ const val HOST_NOTE_MAX = 140
 // How long before the start the people going can say they're here or running late.
 val QUICK_STATE_LEAD: Duration = Duration.ofHours(1)
 
-// Longest study timer. firebase/firestore.rules checks the same limit.
+// Longest focus timer. firebase/firestore.rules checks the same limit.
 const val TIMER_MINUTES_MAX = 120
 
 @Serializable
@@ -43,7 +43,7 @@ data class Pod(
     val states: Map<String, QuickState> = emptyMap(),
     // One line from the host to everyone, such as which table.
     val hostNote: String? = null,
-    // The study timer the host started, or null when none is set.
+    // The focus timer the host started, or null when none is set.
     val timer: PodTimer? = null,
 ) {
     val memberNames: List<String>
@@ -130,7 +130,7 @@ data class Pod(
     fun withTimer(timer: PodTimer?): Pod = copy(timer = timer)
 }
 
-// A block of study or a break that everyone going counts down together. The server sets startedAt,
+// A block of focus or a break that everyone going counts down together. The server sets startedAt,
 // so every phone counts from the same moment.
 data class PodTimer(val kind: TimerKind, val minutes: Int, val startedAt: Instant) {
     val endsAt: Instant
