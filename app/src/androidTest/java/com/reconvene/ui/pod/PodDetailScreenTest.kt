@@ -160,7 +160,7 @@ class PodDetailScreenTest {
     fun someoneGoingMarksThemselvesHereAndItShowsOnTheirRow() {
         showDetail(running)
 
-        // The study timer sits above Who's going on a running pod, so scroll down to it.
+        // The focus timer sits above Who's going on a running pod, so scroll down to it.
         composeRule.onNodeWithText(context.getString(R.string.pod_state_set_here)).performScrollTo().performClick()
 
         composeRule.onNodeWithText(context.getString(R.string.pod_state_here), useUnmergedTree = true)
@@ -181,7 +181,7 @@ class PodDetailScreenTest {
     }
 
     @Test
-    fun theHostStartsAStudyTimerAndStopsIt() {
+    fun theHostStartsAFocusTimerAndStopsIt() {
         showDetail(running)
         val label = context.getString(R.string.pod_timer_running, context.getString(R.string.pod_timer_focus), 25)
         val left = context.resources.getQuantityString(R.plurals.pod_timer_left, 25, 25)

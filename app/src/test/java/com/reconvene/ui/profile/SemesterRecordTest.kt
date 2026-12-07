@@ -30,7 +30,7 @@ class SemesterRecordTest {
         assertEquals(1, record.hosted)
         assertEquals(
             Duration.between(hostedByMe.startsAt, hostedByMe.endsAt) + Duration.between(joined.startsAt, joined.endsAt),
-            record.studied,
+            record.timeInPods,
         )
     }
 

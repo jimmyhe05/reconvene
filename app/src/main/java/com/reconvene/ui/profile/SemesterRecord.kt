@@ -11,7 +11,7 @@ import java.time.Instant
 data class SemesterRecord(
     val pods: Int,
     val hosted: Int,
-    val studied: Duration,
+    val timeInPods: Duration,
     val groups: Int,
 )
 
@@ -23,7 +23,7 @@ fun semesterRecord(pods: List<Pod>, groups: List<Group>, uid: String, now: Insta
     return SemesterRecord(
         pods = done.size,
         hosted = done.count { pod -> pod.hostUid == uid },
-        studied = done.fold(Duration.ZERO) { total, pod -> total + Duration.between(pod.startsAt, pod.endsAt) },
+        timeInPods = done.fold(Duration.ZERO) { total, pod -> total + Duration.between(pod.startsAt, pod.endsAt) },
         groups = groups.count { group -> group.isMember(uid) && !group.disbanded },
     )
 }

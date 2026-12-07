@@ -136,7 +136,7 @@ class PodDetailViewModel(
         actions.stopTimer(podId, user)
     }
 
-    // The study timer reads this every second while it runs.
+    // The focus timer reads this every second while it runs.
     fun currentTime(): Instant = clock.instant()
 
     fun mapUnavailable() = actions.show(PodMessage.NO_MAPS_APP)

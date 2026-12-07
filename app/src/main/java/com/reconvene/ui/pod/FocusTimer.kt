@@ -32,11 +32,11 @@ import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
 
-// The shared study timer on a pod. Everyone going sees the same countdown, since it counts from the
+// The shared focus timer on a pod. Everyone going sees the same countdown, since it counts from the
 // time the server stamped; the host also gets buttons to start one or stop it. currentTime is read
 // every second while a timer runs, so only this section redraws, not the whole screen.
 @Composable
-internal fun StudyTimerSection(
+internal fun FocusTimerSection(
     timer: PodTimer?,
     canRun: Boolean,
     isBusy: Boolean,

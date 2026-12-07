@@ -55,7 +55,7 @@ data class ProfileUiState(
     val now: Instant = Instant.EPOCH,
 )
 
-val NO_RECORD = SemesterRecord(pods = 0, hosted = 0, studied = Duration.ZERO, groups = 0)
+val NO_RECORD = SemesterRecord(pods = 0, hosted = 0, timeInPods = Duration.ZERO, groups = 0)
 
 class ProfileViewModel(
     private val authRepository: AuthRepository,

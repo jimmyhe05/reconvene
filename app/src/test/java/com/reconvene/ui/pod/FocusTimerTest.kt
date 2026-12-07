@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Duration
 
-class StudyTimerTest {
+class FocusTimerTest {
 
     @Test
     fun theClockShowsMinutesAndSecondsAndHoursFromAnHourUp() {

@@ -131,7 +131,7 @@ fun PodDetailContent(
     onSaveNote: (String) -> Unit = {},
     onStartTimer: (TimerKind, Int) -> Unit = { _, _ -> },
     onStopTimer: () -> Unit = {},
-    // What the study timer counts down from; the app passes its clock so tests can fix it.
+    // What the focus timer counts down from; the app passes its clock so tests can fix it.
     currentTime: () -> Instant = { Instant.now() },
     onOpenMaps: (Pod) -> Unit = {},
     onAddToCalendar: (pod: Pod, place: String) -> Unit = { _, _ -> },
@@ -300,7 +300,7 @@ private fun PodDetails(
             }
             HostNoteSection(pod, canEdit = uiState.canEditNote, isBusy = uiState.isBusy, onSave = onSaveNote)
             if (uiState.showsTimer) {
-                StudyTimerSection(
+                FocusTimerSection(
                     timer = pod.timer,
                     canRun = uiState.canRunTimer,
                     isBusy = uiState.isBusy,

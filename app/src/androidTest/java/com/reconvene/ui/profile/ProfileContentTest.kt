@@ -87,7 +87,7 @@ class ProfileContentTest {
                     uiState = ProfileUiState(
                         isAvailable = true,
                         user = terrier,
-                        record = SemesterRecord(pods = 6, hosted = 3, studied = Duration.ofMinutes(570), groups = 2),
+                        record = SemesterRecord(pods = 6, hosted = 3, timeInPods = Duration.ofMinutes(570), groups = 2),
                         blockedCount = 2,
                     ),
                     onSignIn = {},
