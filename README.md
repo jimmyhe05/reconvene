@@ -160,6 +160,43 @@ To use the real backend with BU sign-in, follow [`firebase/README.md`](firebase/
 creating the Firebase project, registering your debug certificate, putting four values in `local.properties`,
 and publishing the security rules.
 
+### Release build
+
+The release build is shrunk and optimized with R8 (about 5 MB, down from 16 MB). To sign it:
+
+1. Create an upload key in Android Studio with Build → Generate Signed App Bundle or APK → Create new.
+   Save it outside the repository, for example `~/keystores/reconvene-upload.jks`, and keep the file and its
+   passwords backed up: Git ignores `*.jks` and `*.keystore`, so nothing else has a copy.
+2. Add these lines to `local.properties` (or set `RECONVENE_STORE_FILE`, `RECONVENE_STORE_PASSWORD`,
+   `RECONVENE_KEY_ALIAS` and `RECONVENE_KEY_PASSWORD` on a build machine):
+
+   ```properties
+   release.storeFile=/Users/you/keystores/reconvene-upload.jks
+   release.storePassword=...
+   release.keyAlias=upload
+   release.keyPassword=...
+   ```
+
+3. Register the key's SHA-1 and SHA-256 in Firebase the same way as the debug certificate in
+   [`firebase/README.md`](firebase/README.md), or Google sign-in fails on the release build:
+
+   ```bash
+   keytool -list -v -keystore ~/keystores/reconvene-upload.jks -alias upload
+   ```
+
+4. Build:
+
+   ```bash
+   ./gradlew assembleRelease    # app/build/outputs/apk/release/app-release.apk, to install directly
+   ./gradlew bundleRelease      # app/build/outputs/bundle/release/app-release.aab, for Google Play
+   ```
+
+Without step 2 the release APK is built unsigned. Keep each build's
+`app/build/outputs/mapping/release/mapping.txt` with the release, since it turns R8's renamed classes in a
+crash trace back into ours. A release build is signed with a different key from a debug build, so Android
+won't install one over the other: uninstall the app first, then sign in again. On Google Play, also register
+the fingerprints of the Play app signing key, shown in Play Console under Test and release → App integrity.
+
 ## Tests
 
 ```bash

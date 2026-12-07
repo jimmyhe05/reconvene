@@ -15,6 +15,13 @@ val localProperties = Properties().apply {
 
 fun firebaseSetting(key: String): String = "\"${localProperties.getProperty("firebase.$key", "")}\""
 
+// The release signing key: release.* in local.properties, or the RECONVENE_* environment variables on
+// a build machine. The key file stays outside the repo. Without it the release build is left unsigned.
+fun releaseSetting(key: String, environmentVariable: String): String? =
+    localProperties.getProperty("release.$key") ?: System.getenv(environmentVariable)
+
+val releaseStoreFile: String? = releaseSetting("storeFile", "RECONVENE_STORE_FILE")
+
 android {
     namespace = "com.reconvene"
     compileSdk {
@@ -36,10 +43,26 @@ android {
         buildConfigField("String", "FIREBASE_WEB_CLIENT_ID", firebaseSetting("webClientId"))
     }
 
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseSetting("storePassword", "RECONVENE_STORE_PASSWORD")
+                keyAlias = releaseSetting("keyAlias", "RECONVENE_KEY_ALIAS")
+                keyPassword = releaseSetting("keyPassword", "RECONVENE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseStoreFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            // R8 shrinks, optimizes and renames the release build. Keep each build's
+            // build/outputs/mapping/release/mapping.txt to read its crash traces.
             optimization {
-                enable = false
+                enable = true
             }
         }
     }
