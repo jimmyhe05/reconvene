@@ -406,7 +406,6 @@
     <string name="profile_sign_in_unavailable">Sign-in isn\'t set up in this build.</string>
     <string name="profile_signing_in">Signing in</string>
     <string name="profile_sign_out">Sign out</string>
-    <string name="profile_bu_verified">BU email verified</string>
     <string name="profile_error_not_bu">That isn\'t a BU account. Sign in with your full @bu.edu email.</string>
     <string name="profile_error_no_bu_account">No BU account on this device yet. Add it with your full BU email (name@bu.edu), then try again.</string>
     <string name="profile_next_up">Next up</string>
