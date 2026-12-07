@@ -77,7 +77,7 @@
     <string name="pod_note_hint">Anyone who can see this pod sees it. Leave it empty to remove it.</string>
     <string name="pod_note_save">Save</string>
     <string name="pod_note_saved">Note saved.</string>
-    <string name="pod_timer_title">Study timer</string>
+    <string name="pod_timer_title">Focus timer</string>
     <string name="pod_timer_focus">Focus</string>
     <string name="pod_timer_break">Break</string>
     <!-- Which kind of timer is running and how long it was set for, such as "Focus · 25 min". -->
@@ -116,7 +116,7 @@
     <string name="pod_left">You left the pod.</string>
     <string name="action_undo">Undo</string>
     <string name="pod_group_kept">Group created. Invites sent.</string>
-    <string name="keep_group_heading">Keep studying together</string>
+    <string name="keep_group_heading">Keep meeting up</string>
     <string name="keep_group_body">Pods end. A group lasts the semester, with a chat and a shared plan. Everyone else in this pod gets an invite, and nobody is added without accepting.</string>
     <string name="keep_group_action">Keep this group</string>
     <string name="keep_group_keeping">Keeping group</string>
@@ -321,7 +321,7 @@
     <string name="pod_detail_group">Group</string>
     <string name="pod_meta_group">Group</string>
     <string name="pod_detail_from_group">Scheduled by %1$s</string>
-    <string name="pod_detail_from_a_group">Scheduled by a study group</string>
+    <string name="pod_detail_from_a_group">Scheduled by a group</string>
     <string name="pod_detail_open_group">Open group</string>
 
     <string name="mode_quiet">Quiet</string>
