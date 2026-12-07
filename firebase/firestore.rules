@@ -240,7 +240,7 @@ service cloud.firestore {
         && request.time < before.endsAt;
     }
 
-    // Only the host starts, replaces or stops the study timer, and only while the pod is happening.
+    // Only the host starts, replaces or stops the focus timer, and only while the pod is happening.
     // startedAt must be the server's time, so every phone counts down from the same moment.
     function isSetTimer(before, after) {
       let fields = ['kind', 'minutes', 'startedAt'];

@@ -1,4 +1,4 @@
-// Checks the study timer in ../firestore.rules. Run with `npm test`.
+// Checks the focus timer in ../firestore.rules. Run with `npm test`.
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -49,7 +49,7 @@ const timer = (overrides = {}) => ({
   timer: { kind: 'FOCUS', minutes: 25, startedAt: serverTimestamp(), ...overrides },
 });
 
-describe('study timer', () => {
+describe('focus timer', () => {
   test('the host starts one, replaces it and stops it', async () => {
     await seedPod();
     await assertSucceeds(updateDoc(pod('maya'), timer()));
