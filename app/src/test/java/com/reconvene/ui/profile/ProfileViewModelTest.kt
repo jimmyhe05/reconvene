@@ -141,7 +141,7 @@ class ProfileViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(1, state.record.pods)
-        assertEquals("1.5", state.record.studied.hoursText())
+        assertEquals("1.5", state.record.timeInPods.hoursText())
         assertEquals("next", state.nextPod?.id)
         assertEquals(1, state.blockedCount)
     }

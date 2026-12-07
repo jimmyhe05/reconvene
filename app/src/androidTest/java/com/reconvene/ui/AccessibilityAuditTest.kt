@@ -183,7 +183,7 @@ class AccessibilityAuditTest {
             uiState = ProfileUiState(
                 isAvailable = true,
                 user = SignedInUser(uid = "u1", email = "terrier@bu.edu", displayName = "Terrier Dog"),
-                record = SemesterRecord(pods = 6, hosted = 3, studied = Duration.ofMinutes(570), groups = 2),
+                record = SemesterRecord(pods = 6, hosted = 3, timeInPods = Duration.ofMinutes(570), groups = 2),
             ),
             onSignIn = {},
             onSignOut = {},

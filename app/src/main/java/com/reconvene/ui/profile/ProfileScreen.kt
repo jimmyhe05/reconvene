@@ -309,7 +309,7 @@ private fun Identity(user: SignedInUser) {
 @Composable
 private fun Record(record: SemesterRecord) {
     val colors = ReconveneTheme.colors
-    val hours = record.studied.hoursText()
+    val hours = record.timeInPods.hoursText()
     val summary = stringResource(
         R.string.profile_record_summary,
         pluralStringResource(R.plurals.profile_record_pods, record.pods, record.pods),
