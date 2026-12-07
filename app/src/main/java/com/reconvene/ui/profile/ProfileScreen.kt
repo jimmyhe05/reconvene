@@ -266,7 +266,7 @@ private fun SignedIn(
     }
 }
 
-// Initials in an ink square, then name, email and the BU check.
+// Initials in an ink square, then name and email.
 @Composable
 private fun Identity(user: SignedInUser) {
     val colors = ReconveneTheme.colors
@@ -286,21 +286,8 @@ private fun Identity(user: SignedInUser) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             user.displayName?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
+            // Only verified @bu.edu accounts can sign in, so the email needs no badge.
             Text(user.email, style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
-            // Shown only for a Google account Firebase reports as verified and @bu.edu.
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_check),
-                    contentDescription = null,
-                    tint = colors.inkMuted,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = stringResource(R.string.profile_bu_verified).uppercase(LocalConfiguration.current.locales[0]),
-                    style = TimeStyles.meta,
-                    color = colors.inkMuted,
-                )
-            }
         }
     }
 }
