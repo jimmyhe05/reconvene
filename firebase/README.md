@@ -58,8 +58,8 @@ firebase deploy --only firestore:rules --project your-project-id
 ```
 
 Only verified @bu.edu users can read pods. A user can create a pod they host, and add or remove only
-themselves as a member: joining stops at capacity and 10 minutes before the end, and the host can't
-leave. Only the host can cancel a pod, before it ends. Nobody can delete a pod. See the comment at the
+themselves as a member: joining stops at capacity and 10 minutes before the end (at the start, for a
+pod shorter than that), and the host can't leave. Only the host can cancel a pod, before it ends. Nobody can delete a pod. See the comment at the
 top of the file.
 
 A group's id is its pod's id, so a pod can be kept as a group only once. Only the pod's host can keep it,
