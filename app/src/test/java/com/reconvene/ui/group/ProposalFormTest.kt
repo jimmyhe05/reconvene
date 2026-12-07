@@ -4,6 +4,7 @@ import com.reconvene.data.model.PodMode
 import com.reconvene.ui.create.CreatePodForm
 import com.reconvene.ui.create.FormError
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,5 +52,17 @@ class ProposalFormTest {
 
         assertEquals(FormError.BUILDING_MISSING, errors.building)
         assertEquals(FormError.MEETING_POINT_TOO_SHORT, errors.meetingPoint)
+    }
+
+    // The same limits as a new pod: 5 minutes is enough, 4 isn't.
+    @Test
+    fun aProposalCanBeAsShortAsANewPod() {
+        val fiveMinutes = form.copy(endTime = LocalTime.of(16, 5))
+        assertTrue(fiveMinutes.proposalErrors(now, zone).isEmpty)
+        assertTrue(fiveMinutes.toProposal(id = "p1", byUid = "u1", zone = zone).isValid(now))
+
+        val fourMinutes = form.copy(endTime = LocalTime.of(16, 4))
+        assertEquals(FormError.TOO_SHORT, fourMinutes.proposalErrors(now, zone).time)
+        assertFalse(fourMinutes.toProposal(id = "p1", byUid = "u1", zone = zone).isValid(now))
     }
 }

@@ -558,7 +558,7 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/pods/$(proposal.id))
         && proposal.startsAt is timestamp && proposal.endsAt is timestamp
         && proposal.endsAt > request.time
-        && proposal.endsAt.toMillis() - proposal.startsAt.toMillis() >= 30 * minute
+        && proposal.endsAt.toMillis() - proposal.startsAt.toMillis() >= 5 * minute
         && proposal.endsAt.toMillis() - proposal.startsAt.toMillis() <= 240 * minute
         && proposal.startsAt.toMillis() <= request.time.toMillis() + 7 * 24 * 60 * minute
         && proposal.building is string && proposal.building.size() >= 1 && proposal.building.size() <= 80
