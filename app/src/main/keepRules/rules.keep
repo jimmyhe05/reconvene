@@ -1,12 +1,7 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
+# Keep rules for R8 in the release build. AGP passes every file in src/main/keepRules to R8.
 #
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
-
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# None are needed yet. The app maps Firestore data by hand instead of by reflection, and the
+# libraries that rely on generated code (kotlinx.serialization for navigation routes, Room) ship
+# their own rules. Add a narrow rule here only for code that something finds by name at run time.
+#
+# See https://d.android.com/r/tools/r8/keep-rules

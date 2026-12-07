@@ -38,8 +38,10 @@ android {
 
     buildTypes {
         release {
+            // R8 shrinks, optimizes and renames the release build. Keep each build's
+            // build/outputs/mapping/release/mapping.txt to read its crash traces.
             optimization {
-                enable = false
+                enable = true
             }
         }
     }
