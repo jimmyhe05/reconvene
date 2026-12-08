@@ -11,6 +11,7 @@
     <string name="discover_error_title">Couldn\'t load pods</string>
     <string name="discover_error_body">Check your connection and try again.</string>
     <string name="action_retry">Try again</string>
+    <string name="discover_refresh">Refresh pods</string>
     <string name="discover_signed_out_title">Sign in to find pods</string>
     <string name="discover_signed_out_body">Pods are only for BU students. Sign in with your BU Google account to see and join them.</string>
     <string name="action_sign_in">Sign in</string>

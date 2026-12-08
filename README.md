@@ -91,6 +91,7 @@ flowchart TB
 
 - **Reading pods.** Discover collects a Room `Flow`. A refresh fetches pods that haven't ended from
   Firestore and upserts them into Room, so the list updates on its own and still shows cached pods offline.
+  It runs when Discover opens and when you pull the list down (TalkBack offers it as a Refresh pods action).
   An open pod also has a live listener, so quick states and the host's note change as people set them.
 - **Creating a pod** saves it to Room first and then hands it to Firestore, which queues the write until
   the network is back.

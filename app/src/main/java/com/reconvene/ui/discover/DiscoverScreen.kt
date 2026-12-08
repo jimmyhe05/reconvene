@@ -46,6 +46,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,9 +60,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -95,6 +98,7 @@ fun DiscoverScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     // The search field owns its text, so typing never waits on the ViewModel; each change is passed on.
     val search = rememberTextFieldState()
     LaunchedEffect(search) {
@@ -119,6 +123,7 @@ fun DiscoverScreen(
         uiState = uiState,
         actions = PodListActions(
             onRetry = viewModel::retry,
+            onRefresh = viewModel::refresh,
             onCreatePod = onCreatePod,
             onSignIn = onSignIn,
             onOpenPod = { podId -> onOpenPod(podId, (uiState as? DiscoverUiState.Content)?.walkMinutes?.get(podId)) },
@@ -145,12 +150,14 @@ fun DiscoverScreen(
         search = search,
         message = message,
         onMessageShown = viewModel::messageShown,
+        isRefreshing = isRefreshing,
         modifier = modifier,
     )
 }
 
 data class PodListActions(
     val onRetry: () -> Unit = {},
+    val onRefresh: () -> Unit = {},
     val onCreatePod: () -> Unit = {},
     val onSignIn: () -> Unit = {},
     val onOpenPod: (podId: String) -> Unit = {},
@@ -184,6 +191,7 @@ fun DiscoverContent(
     search: TextFieldState = rememberTextFieldState(),
     message: PodMessage? = null,
     onMessageShown: () -> Unit = {},
+    isRefreshing: Boolean = false,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val messageText = message?.let { stringResource(it.textRes) }
@@ -208,7 +216,14 @@ fun DiscoverContent(
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
-        PodList(uiState = uiState, actions = actions, search = search)
+        // Pods are only readable once signed in, so there's nothing to refresh before that.
+        if (uiState == DiscoverUiState.SignedOut) {
+            PodList(uiState = uiState, actions = actions, search = search, canRefresh = false)
+        } else {
+            PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = actions.onRefresh) {
+                PodList(uiState = uiState, actions = actions, search = search, canRefresh = true)
+            }
+        }
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
@@ -221,7 +236,8 @@ fun DiscoverContent(
 // The title, with Create pod beside it once the user can make one. On a narrow phone with large
 // text the button goes under the title instead of squeezing it.
 @Composable
-private fun TitleRow(showCreate: Boolean, onCreatePod: () -> Unit) {
+private fun TitleRow(showCreate: Boolean, onCreatePod: () -> Unit, onRefresh: (() -> Unit)?) {
+    val refreshLabel = stringResource(R.string.discover_refresh)
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -233,7 +249,13 @@ private fun TitleRow(showCreate: Boolean, onCreatePod: () -> Unit) {
         Text(
             text = stringResource(R.string.discover_title),
             style = MaterialTheme.typography.displaySmall,
-            modifier = Modifier.semantics { heading() },
+            // Pull to refresh is a gesture, so screen readers and switches get it as an action here.
+            modifier = Modifier.semantics {
+                heading()
+                if (onRefresh != null) {
+                    customActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
+                }
+            },
         )
         if (showCreate) {
             Button(shape = MaterialTheme.shapes.small, onClick = onCreatePod, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -246,14 +268,18 @@ private fun TitleRow(showCreate: Boolean, onCreatePod: () -> Unit) {
 }
 
 @Composable
-private fun PodList(uiState: DiscoverUiState, actions: PodListActions, search: TextFieldState) {
+private fun PodList(uiState: DiscoverUiState, actions: PodListActions, search: TextFieldState, canRefresh: Boolean) {
     val loadingLabel = stringResource(R.string.discover_loading)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, top = 24.dp, end = 20.dp, bottom = 24.dp),
     ) {
         item(key = "title") {
-            TitleRow(showCreate = uiState != DiscoverUiState.SignedOut, onCreatePod = actions.onCreatePod)
+            TitleRow(
+                showCreate = uiState != DiscoverUiState.SignedOut,
+                onCreatePod = actions.onCreatePod,
+                onRefresh = actions.onRefresh.takeIf { canRefresh },
+            )
         }
         when (uiState) {
             DiscoverUiState.Loading -> item(key = "loading") {
