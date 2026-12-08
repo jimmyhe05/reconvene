@@ -67,34 +67,36 @@ flowchart TB
 ### MVVM
 
 Each screen has its own ViewModel (eight in all), and screens never call Room or Firebase directly. A
-ViewModel talks to repositories, and the repositories talk to Room and Firestore. Screens get state from
-the ViewModel and send user actions back as function calls, so data only flows one way.
+ViewModel talks to repositories, and the repositories talk to Room and Firestore, as Android's
+architecture guide recommends [1]. Screens get state from the ViewModel and send user actions back as
+function calls, so data only flows one way.
 
 ### Kotlin and Compose
 
-The app is all Kotlin, and the UI is Jetpack Compose with Material 3, with no XML views or Fragments.
-Navigation uses type-safe `@Serializable` routes and three bottom tabs (Discover, Groups, Profile). Each
-screen is split into a stateful `Screen` that gets its ViewModel and a stateless `Content(uiState,
-callbacks)`, so state is hoisted and the content can be tested on its own. Lists use keyed `LazyColumn`
-items, and drafts and dialogs use `rememberSaveable` so they survive rotation.
+The app is all Kotlin, and the UI is Jetpack Compose [2] with Material 3 [3], with no XML views or
+Fragments. Navigation uses type-safe `@Serializable` routes and three bottom tabs (Discover, Groups,
+Profile). Each screen is split into a stateful `Screen` that gets its ViewModel and a stateless
+`Content(uiState, callbacks)`, so state is hoisted and the content can be tested on its own. Lists use
+keyed `LazyColumn` items, and drafts and dialogs use `rememberSaveable` so they survive rotation.
 
 ### Coroutines and StateFlow
 
-Each ViewModel exposes one `StateFlow` of a sealed UI state (Loading, Content, Empty or Error). It's built
-by `combine`-ing repository flows, then `stateIn(viewModelScope, WhileSubscribed(5_000), Loading)`, and
-screens read it with `collectAsStateWithLifecycle`. Repositories expose `Flow`s for reading and `suspend`
-functions for changes. Firestore calls use `await()`, and Firestore listeners are wrapped in
-`callbackFlow` and removed in `awaitClose`, so a listener only lives while a screen needs it. Actions run
-in `viewModelScope.launch`, catching errors to show a message.
+Each ViewModel exposes one `StateFlow` [4] of a sealed UI state (Loading, Content, Empty or Error). It's
+built by `combine`-ing repository flows, then `stateIn(viewModelScope, WhileSubscribed(5_000),
+Loading)`, and screens read it with `collectAsStateWithLifecycle`. Repositories expose `Flow`s for
+reading and `suspend` functions for changes. Firestore calls use `await()`, and Firestore listeners are
+wrapped in `callbackFlow` and removed in `awaitClose`, so a listener only lives while a screen needs it.
+Actions run in `viewModelScope.launch`, catching errors to show a message.
 
 ### Data layer
 
-- **Room** is the source of truth. Screens only read Room, and repositories copy Firestore into it, so
+- **Room** [5] is the source of truth. Screens only read Room, and repositories copy Firestore into it, so
   pods and groups still show offline. Discover refreshes when it opens or when you pull it down, and open
   pods, groups and chats have live listeners.
 - **Firestore and Firebase Auth** are the shared backend (our external API). Sign-in uses Google through
-  Credential Manager.
-- **DataStore** keeps settings, and **WorkManager** schedules a reminder before each pod you're going to.
+  Credential Manager [6].
+- **DataStore** keeps settings, and **WorkManager** [7] schedules a reminder before each pod you're going
+  to.
 - **Location** (our device sensor) is read only when you tap Nearest first, to show walking times.
 - `AppContainer` wires everything by hand. Without Firebase settings it uses sample data, so a fresh
   clone runs with no setup.
@@ -129,8 +131,10 @@ and rules tests need an emulator, so we run those ourselves.
 
 ### Manual testing
 
-We ran two emulators signed in as different people against the real Firebase project, to test what needs
-two people: keeping a group, invites, chat and votes. We also tried a small 320dp phone at 2x text size.
+We ran two devices signed in as different people against the real Firebase project, to test what needs
+two people: keeping a group, invites, chat, votes and pull to refresh. First we used two emulators, then
+an emulator and a real phone (a Samsung Galaxy S23 Ultra). We also tried a small 320dp phone at 2x text
+size.
 
 We also turned on airplane mode to check that pods and groups still show and that joining explains why
 it failed, and rotated the phone in the middle of typing a message. Opening the app on an older Android
@@ -148,7 +152,7 @@ seed script, to check the list, the filters and pull to refresh with realistic d
 
 ### Security and privacy
 
-- Only verified @bu.edu accounts get in, checked both in the app and in the Firestore rules.
+- Only verified @bu.edu accounts get in, checked both in the app and in the Firestore rules [8].
 - The rules check who is asking on every change (for example, only the host can cancel a pod, and people
   can only change their own membership). Chats are only readable by their members, and nobody can delete
   a pod, a group or a group message.
@@ -172,14 +176,16 @@ but TalkBack reaches them right after the card they belong to, so it's clear whi
 ### Release readiness
 
 The final commit is tagged `v1.0` and builds from a clean checkout by following the README. The release
-build is shrunk with R8 and signed with a key kept outside the repo (PR #57). It isn't ready for Google
-Play yet: it has no account deletion or privacy policy, and Play's reviewers can't sign in without a BU
-account.
+build is shrunk with R8 [9] and signed with a key kept outside the repo [10] (PR #57). After we added
+that key's fingerprints to Firebase, we installed the signed build on an emulator: Google sign-in,
+Discover, groups, chat and creating a pod all worked, with no crashes from shrinking. It isn't ready for
+Google Play yet: it has no account deletion or privacy policy, and Play's reviewers can't sign in without
+a BU account.
 
 ## 4. AI use
 
 **Tools.** We used Claude Code as a pair programmer to explain, write and review code, tests and docs.
-Codex automatically reviewed 30 of our 57 merged pull requests.
+Codex automatically reviewed 30 of our 58 merged pull requests.
 
 **Prompts** (examples):
 
@@ -210,3 +216,19 @@ we submitted. We never gave an AI tool our credentials or other students' data.
 The README lists all known limitations. The main ones: semesters use fixed dates instead of BU's
 calendar, a group's sessions are public on Discover, and private chats have no notifications. Next, we'd
 add a group invite link and push notifications.
+
+## References
+
+1. Android Developers. Guide to app architecture. https://developer.android.com/topic/architecture
+2. Android Developers. Jetpack Compose. https://developer.android.com/compose
+3. Google. Material Design 3. https://m3.material.io/
+4. Android Developers. StateFlow and SharedFlow. https://developer.android.com/kotlin/flow/stateflow-and-sharedflow
+5. Android Developers. Save data in a local database using Room. https://developer.android.com/training/data-storage/room
+6. Android Developers. Authenticate users with Sign in with Google.
+   https://developer.android.com/identity/sign-in/credential-manager-siwg
+7. Android Developers. Persistent work with WorkManager.
+   https://developer.android.com/develop/background-work/background-tasks/persistent
+8. Firebase. Get started with Cloud Firestore Security Rules. https://firebase.google.com/docs/firestore/security/get-started
+9. Android Developers. Enable app optimization.
+   https://developer.android.com/topic/performance/app-optimization/enable-app-optimization
+10. Android Developers. Sign your app. https://developer.android.com/studio/publish/app-signing
