@@ -129,8 +129,10 @@ and rules tests need an emulator, so we run those ourselves.
 
 ### Manual testing
 
-We ran two emulators signed in as different people against the real Firebase project, to test what needs
-two people: keeping a group, invites, chat and votes. We also tried a small 320dp phone at 2x text size.
+We ran two devices signed in as different people against the real Firebase project, to test what needs
+two people: keeping a group, invites, chat, votes and pull to refresh. First we used two emulators, then
+an emulator and a real phone (a Samsung Galaxy S23 Ultra). We also tried a small 320dp phone at 2x text
+size.
 
 We also turned on airplane mode to check that pods and groups still show and that joining explains why
 it failed, and rotated the phone in the middle of typing a message. Opening the app on an older Android
