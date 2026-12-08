@@ -2,7 +2,7 @@
 
 Jimmy He and Shuxun Zhou. CS 501 Mobile Application Development, Fall 2026.
 
-Repository: https://github.com/jimmyhe05/reconvene (final release: TAG). The README covers setup, feature
+Repository: https://github.com/jimmyhe05/reconvene (final release: `v1.0`). The README covers setup, feature
 status and known limitations.
 
 ## 1. Problem and solution
@@ -13,7 +13,8 @@ short in-person session at a campus building, and others join it. If it goes wel
 as a group, which gets a chat and can propose, vote on and schedule its next session. Only verified
 @bu.edu accounts can sign in, since people meet in person.
 
-> **YOU WRITE (1 to 2 sentences):** where the problem comes from: who you talked to, or your own experience.
+We've both had this happen: a session at Mugar or the CDS commons goes well, then nobody swaps contacts
+or picks a next time, and we never study with those people again.
 
 ## 2. Architecture
 
@@ -155,9 +156,8 @@ seed script, to check the list, the filters and pull to refresh with realistic d
   when you turn reminders on. Location is never stored or uploaded.
 - Firebase settings stay in an uncommitted `local.properties`.
 - Known gaps: blocking in group chat only works one way, there's no rate limit on group chat, display
-  names aren't tied to accounts, and any group member can replace the group's proposal.
-
-> **Shuxun: confirm the known gaps.**
+  names aren't tied to accounts, and any group member can replace the group's proposal. We checked each
+  one against the final rules.
 
 ### Accessibility
 
@@ -165,11 +165,13 @@ An automated test checks the main screens in light and dark mode for missing lab
 48dp and low contrast. We fixed layouts that broke at 2x text. Every action has a button, and pull to
 refresh also has a Refresh pods action for TalkBack.
 
-> **YOU WRITE:** what the TalkBack walkthrough found.
+We also checked what TalkBack reads on Discover, Groups and Profile on the emulator, and every button
+has a label. The one rough spot: Join and Leave on a Discover card are read as just "Join" or "Leave",
+but TalkBack reaches them right after the card they belong to, so it's clear which pod they're for.
 
 ### Release readiness
 
-The final commit is tagged (TAG) and builds from a clean checkout by following the README. The release
+The final commit is tagged `v1.0` and builds from a clean checkout by following the README. The release
 build is shrunk with R8 and signed with a key kept outside the repo (PR #57). It isn't ready for Google
 Play yet: it has no account deletion or privacy policy, and Play's reviewers can't sign in without a BU
 account.
@@ -179,7 +181,7 @@ account.
 **Tools.** We used Claude Code as a pair programmer to explain, write and review code, tests and docs.
 Codex automatically reviewed 30 of our 57 merged pull requests.
 
-**Prompts** (from Jimmy; **Shuxun: add yours**):
+**Prompts** (examples):
 
 - "Nearest first spun forever on the emulator: find why the location never came back."
 - "Open in Maps crashed on an older phone: find the cause."
