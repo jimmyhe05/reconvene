@@ -125,10 +125,10 @@ transactions too (PR #43).
 
 ### Automated testing
 
-| Layer | Count (Dec 7, on `main` at `ffdab14`) | What it covers |
+| Layer | Count (Dec 7, on `main` at `7520870`) | What it covers |
 |---|---|---|
-| Unit tests (JVM) | 318 pass | Pod and group rules, the @bu.edu check, Firestore mapping, repositories' sync and errors, reminders, semesters, every ViewModel; fake data sources and a fixed clock |
-| Instrumented tests (emulator) | 84 pass | Room DAOs on an in-memory database; every screen with Compose UI tests, including rotation; an accessibility audit |
+| Unit tests (JVM) | 322 pass | Pod and group rules, the @bu.edu check, Firestore mapping, repositories' sync and errors, reminders, semesters, every ViewModel; fake data sources and a fixed clock |
+| Instrumented tests (emulator) | 88 pass | Room DAOs on an in-memory database; every screen with Compose UI tests, including rotation; an accessibility audit |
 | Security rules (Firestore emulator) | 132 pass | Who can read and change pods, groups, chats, reports, blocks and the focus timer |
 | CI (GitHub Actions) | Every PR and push to `main` | Builds the app, runs unit tests and lint, uploads the APK |
 
