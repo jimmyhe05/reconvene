@@ -200,6 +200,60 @@ class DiscoverViewModelTest {
         assertEquals(DiscoverUiState.Empty, viewModel.uiState.value)
     }
 
+    // Pulling down reloads from the server while the list stays on screen.
+    @Test
+    fun pullingToRefreshShowsRefreshingUntilTheNewPodsArrive() = runTest {
+        repository.cache(listOf(testPod(id = "first", startsAt = minutesFromNow(30))))
+        val viewModel = DiscoverViewModel(repository, auth, clock)
+        repository.finishRefresh(listOf(testPod(id = "first", startsAt = minutesFromNow(30))))
+        assertEquals(false, viewModel.isRefreshing.value)
+
+        viewModel.refresh()
+        assertEquals(true, viewModel.isRefreshing.value)
+        assertEquals(1, viewModel.content().podCount)
+
+        repository.finishRefresh(
+            listOf(testPod(id = "first", startsAt = minutesFromNow(30)), testPod(id = "new", startsAt = minutesFromNow(60))),
+        )
+        assertEquals(false, viewModel.isRefreshing.value)
+        assertEquals(2, viewModel.content().podCount)
+    }
+
+    @Test
+    fun aFailedPullStopsRefreshingAndMarksThePodsOutOfDate() = runTest {
+        repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
+        val viewModel = DiscoverViewModel(repository, auth, clock)
+        repository.finishRefresh(listOf(testPod(startsAt = minutesFromNow(30))))
+
+        viewModel.refresh()
+        repository.failRefresh()
+
+        assertEquals(false, viewModel.isRefreshing.value)
+        assertEquals(true, viewModel.content().outOfDate)
+    }
+
+    // Only a pull shows the spinner; the first load has its own placeholders.
+    @Test
+    fun theFirstLoadIsNotShownAsAPull() = runTest {
+        repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
+        val viewModel = DiscoverViewModel(repository, auth, clock)
+
+        assertEquals(false, viewModel.isRefreshing.value)
+    }
+
+    // A pull that replaces the first load, which is still running, keeps spinning until its own reload ends.
+    @Test
+    fun pullingDuringTheFirstLoadSpinsUntilThePullFinishes() = runTest {
+        repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
+        val viewModel = DiscoverViewModel(repository, auth, clock)
+
+        viewModel.refresh()
+        assertEquals(true, viewModel.isRefreshing.value)
+
+        repository.finishRefresh(listOf(testPod(startsAt = minutesFromNow(30))))
+        assertEquals(false, viewModel.isRefreshing.value)
+    }
+
     @Test
     fun showsErrorWhenRefreshFailsWithNothingCachedAndRecoversOnRetry() = runTest {
         repository.failRefresh()

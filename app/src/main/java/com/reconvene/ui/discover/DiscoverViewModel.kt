@@ -78,6 +78,17 @@ class DiscoverViewModel(
     // Keeps the saved pods on screen while it tries again, instead of going back to Loading.
     fun retry() = loadPods(keepList = true)
 
+    // True from a pull to refresh until the server answers. The first load shows placeholders instead.
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    // Pulling again while one is running is ignored, so only one reload is ever shown.
+    fun refresh() {
+        if (_isRefreshing.value) return
+        _isRefreshing.value = true
+        loadPods(keepList = true, pulled = true)
+    }
+
     // Takes a change to the current filter, not a whole new one, so typing and tapping a chip
     // can't overwrite each other with an out-of-date copy.
     fun updateFilter(change: (PodFilter) -> PodFilter) {
@@ -150,11 +161,12 @@ class DiscoverViewModel(
         }
     }
 
-    private fun loadPods(keepList: Boolean = false) {
+    private fun loadPods(keepList: Boolean = false, pulled: Boolean = false) {
         loadJob?.cancel()
         val user = viewer
         if (user == null) {
             _uiState.value = DiscoverUiState.SignedOut
+            if (pulled) _isRefreshing.value = false
             return
         }
         if (!keepList || _uiState.value !is DiscoverUiState.Content) _uiState.value = DiscoverUiState.Loading
@@ -168,6 +180,8 @@ class DiscoverViewModel(
                     throw e
                 } catch (e: Exception) {
                     RefreshStatus.FAILED
+                } finally {
+                    if (pulled) _isRefreshing.value = false
                 }
             }
             val pods = podRepository.observePods().combine(ticks) { pods, _ -> pods }
