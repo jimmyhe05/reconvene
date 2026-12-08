@@ -179,7 +179,7 @@ account.
 ## 4. AI use
 
 **Tools.** We used Claude Code as a pair programmer to explain, write and review code, tests and docs.
-Codex automatically reviewed 30 of our 57 merged pull requests.
+Codex automatically reviewed 30 of our 58 merged pull requests.
 
 **Prompts** (examples):
 
