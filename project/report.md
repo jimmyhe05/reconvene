@@ -174,9 +174,10 @@ but TalkBack reaches them right after the card they belong to, so it's clear whi
 ### Release readiness
 
 The final commit is tagged `v1.0` and builds from a clean checkout by following the README. The release
-build is shrunk with R8 and signed with a key kept outside the repo (PR #57). It isn't ready for Google
-Play yet: it has no account deletion or privacy policy, and Play's reviewers can't sign in without a BU
-account.
+build is shrunk with R8 and signed with a key kept outside the repo (PR #57). After we added that key's
+fingerprints to Firebase, we installed the signed build on an emulator: Google sign-in, Discover, groups,
+chat and creating a pod all worked, with no crashes from shrinking. It isn't ready for Google Play yet:
+it has no account deletion or privacy policy, and Play's reviewers can't sign in without a BU account.
 
 ## 4. AI use
 
