@@ -51,7 +51,7 @@ directly: they show what Room has, and the repository keeps Room in sync with Fi
 ```mermaid
 flowchart TB
     subgraph UI["UI (Jetpack Compose)"]
-        Screens["Discover, Create, Pod, Groups, Group, Profile"]
+        Screens["Discover, Create, Pod, Groups, Group, Private chat, Profile"]
     end
     subgraph VM["ViewModels"]
         VMs["One per screen, exposing a StateFlow"]
@@ -59,10 +59,11 @@ flowchart TB
     subgraph Data["Data layer"]
         PR[OfflineFirstPodRepository]
         GR[OfflineFirstGroupRepository]
+        CR[OfflineFirstChatRepository]
         AR[FirebaseAuthRepository]
         LR[DeviceLocationRepository]
         SR[DataStoreSettingsRepository]
-        Room[("Room<br/>pods, groups, chat")]
+        Room[("Room<br/>pods, groups, chats, reads")]
     end
     subgraph Firebase
         FS[("Cloud Firestore<br/>+ security rules")]
@@ -77,11 +78,13 @@ flowchart TB
 
     VMs -- UI state --> Screens
     Screens -- events --> VMs
-    VMs --> PR & GR & AR & LR & SR
+    VMs --> PR & GR & CR & AR & LR & SR
     PR <--> Room
     GR <--> Room
+    CR <--> Room
     PR <--> FS
     GR <--> FS
+    CR <--> FS
     AR --> FA
     LR --> Loc
     SR <--> DS
