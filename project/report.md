@@ -108,7 +108,10 @@ in `viewModelScope.launch`, catching errors to show a message.
 | No server code (Cloud Functions need billing) | Simpler, and free | No push notifications |
 | Walking times and Open in Maps instead of a map | No map SDK or extra API key | No map in the app |
 
-> **YOU WRITE (1 to 2 sentences each):** which decision each of you would change now, and why.
+If we did it again, Jimmy would drop "no server code". Without Cloud Functions there are no push
+notifications, so a group only finds out about a new proposal or message when someone opens the app, and
+that's what a group trying to meet again needs most. Shuxun would add a map. Walking times tell you how far
+a pod is, but a map would show all the nearby pods at once, which is how students actually pick a place.
 
 ## 3. Quality
 
@@ -128,7 +131,10 @@ and rules tests need an emulator, so we run those ourselves.
 We ran two emulators signed in as different people against the real Firebase project, to test what needs
 two people: keeping a group, invites, chat and votes. We also tried a small 320dp phone at 2x text size.
 
-> **YOU WRITE:** anything else you checked by hand.
+We also turned on airplane mode to check that pods and groups still show and that joining explains why
+it failed, and rotated the phone in the middle of typing a message. Opening the app on an older Android
+phone is how we found the Open in Maps crash. Before the demo we filled Discover with test pods from a
+seed script, to check the list, the filters and pull to refresh with realistic data.
 
 ### Debugging
 
@@ -187,7 +193,7 @@ Codex automatically reviewed 30 of our 57 merged pull requests.
 | Add lint to CI after the Maps crash | Kept | It catches calls like that now (PR #24) |
 | A reminder change from a Codex review | Removed | It could cancel its own reminder (PR #38) |
 | Fix a brief flash of the Keep button after saving | Rejected for now | Only a flash; nothing wrong is saved |
-| **YOU WRITE: one more you rejected** | | |
+| Leave Discover without pull to refresh until after the demo, since the feature freeze had passed | Rejected | Pods made on another phone only appeared after a restart, which would break a live two-phone demo. The change was small and fully tested (PR #58) |
 
 **Verification and corrections.** Every AI-assisted change went through a pull request, CI and our own
 reading, and we reproduced bugs with a failing test before fixing them. The AI was sometimes wrong: a
@@ -195,7 +201,7 @@ README draft gave Firebase Auth the wrong license, and a draft of this report sa
 through a pull request from the start, which wasn't true. We caught both before merging.
 
 **Code ownership.** We designed every feature, chose which suggestions to keep, and can explain every line
-we submitted. We never gave an AI tool our credentials or other students' data. **(Both of you: confirm.)**
+we submitted. We never gave an AI tool our credentials or other students' data.
 
 ## 5. Limitations
 
