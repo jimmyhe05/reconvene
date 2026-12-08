@@ -198,9 +198,11 @@ On Nov 24 we reviewed our rules as an attacker would and found five gaps:
 
 - **Ready for submission:** the final commit is tagged (TAG), it builds from a clean checkout by following
   the README, CI builds the APK on every push, all tests pass, and the README lists the known limitations.
-- **Not ready for Google Play yet:** no release signing, no account deletion in the app, no privacy
-  policy, Play reviewers can't sign in without a BU account, demo data sits in the same Firestore project,
-  and there are no push notifications.
+- **Release build:** R8 shrinks the APK from 16.3 MB to 4.6 MB, and it's signed with an upload key kept
+  outside the repo, named in `local.properties` (PR #57).
+- **Not ready for Google Play yet:** no account deletion in the app, no privacy policy, Play reviewers
+  can't sign in without a BU account, demo data sits in the same Firestore project, and there are no
+  push notifications.
 
 ## 4. Responsible use of AI
 
