@@ -4,14 +4,15 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
 import com.reconvene.data.repository.PodRepository
+import java.io.IOException
+import java.time.Clock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import java.io.IOException
-import java.time.Clock
 
 // A repository whose refresh waits until the test calls finishRefresh or failRefresh, so tests
 // can see the screen while it loads.
@@ -34,7 +35,11 @@ class TestPodRepository : PodRepository {
     }
 
     // Profile's sync of the user's own pods doesn't wait on the test.
-    override suspend fun refreshMine(uid: String) {}
+    var mineRefreshes = 0
+
+    override suspend fun refreshMine(uid: String) {
+        mineRefreshes++
+    }
 
     override suspend fun refreshGroupPods(groupId: String) {}
 
@@ -91,5 +96,13 @@ class TestPodRepository : PodRepository {
 
     override suspend fun syncPod(podId: String) {
         syncs++
+    }
+
+    val reports = mutableListOf<Triple<String, String, ReportReason>>()
+    var reportError: Exception? = null
+
+    override suspend fun reportPod(podId: String, reporterUid: String, reason: ReportReason) {
+        reportError?.let { throw it }
+        reports += Triple(podId, reporterUid, reason)
     }
 }

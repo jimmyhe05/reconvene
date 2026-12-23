@@ -151,4 +151,25 @@ class GroupDaoTest {
 
         assertEquals(emptyList<GroupReadEntity>(), groupDao.observeReads().first())
     }
+
+    @Test
+    fun messagesTheServerNoLongerHasAreDropped() = runTest {
+        fun message(id: String, minute: Long, status: MessageStatus = MessageStatus.SENT, groupId: String = "g") =
+            GroupMessage(id, groupId, maya.uid, maya.name, "Hi", noon.plusSeconds(minute * 60), status).toEntity()
+        messageDao.upsertAll(
+            listOf(
+                message("before", 0),
+                message("deleted", 1),
+                message("kept", 2),
+                message("failed", 3, MessageStatus.FAILED),
+                message("sending", 4, MessageStatus.SENDING),
+                message("elsewhere", 2, groupId = "other"),
+            ),
+        )
+
+        messageDao.deleteSentOutside("g", since = noon.plusSeconds(60), keep = listOf("kept"))
+
+        assertEquals(listOf("before", "kept", "failed", "sending"), messageDao.observeForGroup("g").first().map { it.id })
+        assertEquals(1, messageDao.observeForGroup("other").first().size)
+    }
 }

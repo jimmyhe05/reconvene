@@ -39,6 +39,8 @@ data class CreatePodUiState(
     // The current minute when the form's day is today, offered as Now before the quick start times.
     val startNow: LocalTime? = null,
     val errors: FormErrors = FormErrors(),
+    // Goes up each time Create is tapped with something wrong, so the screen can scroll to it.
+    val failedAttempts: Int = 0,
     val isSaving: Boolean = false,
     val saveFailed: Boolean = false,
     // Discover hides Create pod when signed out, so this only shows if the user signed out meanwhile.
@@ -124,8 +126,11 @@ class CreatePodViewModel(
         if (_uiState.value.isSaving) return
         submitted = true
         val errors = validate(form)
+        if (!errors.isEmpty) {
+            _uiState.update { it.copy(errors = errors, failedAttempts = it.failedAttempts + 1) }
+            return
+        }
         _uiState.update { it.copy(errors = errors) }
-        if (!errors.isEmpty) return
 
         _uiState.update { it.copy(isSaving = true, saveFailed = false, signInRequired = false) }
         viewModelScope.launch {

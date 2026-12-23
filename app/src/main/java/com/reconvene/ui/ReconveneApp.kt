@@ -47,11 +47,14 @@ import com.reconvene.ui.navigation.MeetingSafelyRoute
 import com.reconvene.ui.navigation.PodDetailRoute
 import com.reconvene.ui.navigation.PrivateChatRoute
 import com.reconvene.ui.navigation.ProfileRoute
+import com.reconvene.ui.navigation.TermsRoute
 import com.reconvene.ui.navigation.TopLevelDestination
 import com.reconvene.ui.pod.PodDetailScreen
 import com.reconvene.ui.profile.BlockedPeopleScreen
 import com.reconvene.ui.profile.MeetingSafelyScreen
 import com.reconvene.ui.profile.ProfileScreen
+import com.reconvene.ui.terms.TermsGate
+import com.reconvene.ui.terms.TermsScreen
 import com.reconvene.ui.theme.ReconveneTheme
 
 private const val MAX_NAV_LABEL_SCALE = 1.5f
@@ -109,6 +112,7 @@ fun ReconveneApp(podToOpen: String? = null, onPodOpened: () -> Unit = {}) {
                     onOpenPod = { podId -> navController.navigate(PodDetailRoute(podId)) { launchSingleTop = true } },
                     onOpenBlocked = dropUnlessResumed { navController.navigate(BlockedPeopleRoute) },
                     onOpenSafety = dropUnlessResumed { navController.navigate(MeetingSafelyRoute) },
+                    onOpenTerms = dropUnlessResumed { navController.navigate(TermsRoute) },
                 )
             }
             composable<CreatePodRoute> {
@@ -147,8 +151,12 @@ fun ReconveneApp(podToOpen: String? = null, onPodOpened: () -> Unit = {}) {
             composable<MeetingSafelyRoute> {
                 MeetingSafelyScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
+            composable<TermsRoute> {
+                TermsScreen(onBack = dropUnlessResumed { navController.popBackStack() })
+            }
         }
     }
+    TermsGate()
 }
 
 @Composable

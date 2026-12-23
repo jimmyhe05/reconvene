@@ -86,4 +86,18 @@ class DataStoreSettingsRepositoryTest {
 
         assertEquals(ReminderLead.OFF, DataStoreSettingsRepository(store).reminderLead.first())
     }
+
+    @Test
+    fun termsAreAcceptedPerAccountAndVersion() = runTest(UnconfinedTestDispatcher()) {
+        val store = store()
+        val settings = DataStoreSettingsRepository(store)
+        assertEquals(false, settings.hasAcceptedTerms("maya").first())
+
+        settings.acceptTerms("maya")
+        assertEquals(true, settings.hasAcceptedTerms("maya").first())
+        assertEquals(false, settings.hasAcceptedTerms("ana").first())
+
+        store.edit { it[stringPreferencesKey("terms_accepted")] = "0:maya" }
+        assertEquals(false, settings.hasAcceptedTerms("maya").first())
+    }
 }

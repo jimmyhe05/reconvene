@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -27,6 +29,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -52,7 +55,9 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -147,6 +152,22 @@ fun CreatePodContent(
             onKeepEditing = { confirmingDiscard = false },
         )
     }
+    // The Create button is below the form, so a problem can be a screen or more above it. Each failed
+    // try scrolls to the first one, once: the handled count is saved, so rotating doesn't scroll again.
+    val what = remember { BringIntoViewRequester() }
+    val where = remember { BringIntoViewRequester() }
+    val time = remember { BringIntoViewRequester() }
+    var handledAttempts by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(uiState.failedAttempts) {
+        if (uiState.failedAttempts > handledAttempts) {
+            handledAttempts = uiState.failedAttempts
+            when {
+                errors.title != null -> what.bringIntoView()
+                errors.building != null || errors.meetingPoint != null -> where.bringIntoView()
+                errors.time != null -> time.bringIntoView()
+            }
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -172,7 +193,7 @@ fun CreatePodContent(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FormSection(stringResource(R.string.create_section_what)) {
+            FormSection(stringResource(R.string.create_section_what), Modifier.bringIntoViewRequester(what)) {
                 FormTextField(
                     value = form.title,
                     onValueChange = { onFormChange(form.copy(title = it)) },
@@ -191,11 +212,11 @@ fun CreatePodContent(
                     capitalization = KeyboardCapitalization.Characters,
                 )
             }
-            FormSection(stringResource(R.string.create_section_where)) {
+            FormSection(stringResource(R.string.create_section_where), Modifier.bringIntoViewRequester(where)) {
                 BuildingField(form = form, hasError = errors.building != null, onFormChange = onFormChange)
                 MeetingPointField(form = form, error = errors.meetingPoint?.message(), onFormChange = onFormChange)
             }
-            FormSection(stringResource(R.string.create_when)) {
+            FormSection(stringResource(R.string.create_when), Modifier.bringIntoViewRequester(time)) {
                 WhenFields(
                     form = form,
                     today = uiState.today,
@@ -241,8 +262,8 @@ fun CreatePodContent(
 
 // One titled part of the form. Only these titles are headings, so TalkBack can jump between parts.
 @Composable
-private fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun FormSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,

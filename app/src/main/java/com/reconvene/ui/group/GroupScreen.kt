@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
@@ -65,6 +66,7 @@ import com.reconvene.data.model.MessageStatus
 import com.reconvene.data.model.ReportReason
 import com.reconvene.data.remote.sampleGroups
 import com.reconvene.ui.components.EmptyState
+import com.reconvene.ui.components.FollowNewest
 import com.reconvene.ui.create.CreatePodForm
 import com.reconvene.ui.discover.dayLabel
 import com.reconvene.ui.theme.ReconveneTheme
@@ -350,8 +352,12 @@ private fun Chat(
                 )
             }
         } else {
-            // Reversed, so the list starts at the newest message and stays there as new ones arrive.
+            // Reversed, so the list starts at the newest message. FollowNewest keeps it there.
+            val listState = rememberLazyListState()
+            val newest = uiState.messages.last()
+            FollowNewest(listState, newestId = newest.id, isMine = newest.authorUid == uiState.viewerUid)
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f),
                 reverseLayout = true,
                 contentPadding = PaddingValues(16.dp),

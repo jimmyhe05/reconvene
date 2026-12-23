@@ -3,7 +3,6 @@ package com.reconvene.data.remote
 import android.util.Log
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Source
@@ -18,9 +17,9 @@ import kotlinx.coroutines.tasks.await
 
 // Private chats in Firestore. Writes are plain writes and batches, not transactions, so they queue
 // while offline like group chat.
-class FirestoreChatRemoteDataSource(private val firestore: FirebaseFirestore) : ChatRemoteDataSource {
+class FirestoreChatRemoteDataSource(private val root: FirestoreRoot) : ChatRemoteDataSource {
 
-    private val chats get() = firestore.collection(CHATS_COLLECTION)
+    private val chats get() = root.collection(CHATS_COLLECTION)
 
     private fun messages(chatId: String) = chats.document(chatId).collection(MESSAGES_COLLECTION)
 
@@ -68,7 +67,7 @@ class FirestoreChatRemoteDataSource(private val firestore: FirebaseFirestore) : 
     }
 
     override suspend fun start(chat: PrivateChat, first: GroupMessage) {
-        val batch = firestore.batch()
+        val batch = root.firestore.batch()
         val document = messages(chat.id).document(first.id)
         batch.set(chats.document(chat.id), chat.toNewFirestoreChat())
         batch.set(document, first.toNewFirestoreChatMessage(chat.expiresAt))
@@ -76,7 +75,7 @@ class FirestoreChatRemoteDataSource(private val firestore: FirebaseFirestore) : 
     }
 
     override suspend fun send(chat: PrivateChat, message: GroupMessage) {
-        val batch = firestore.batch()
+        val batch = root.firestore.batch()
         val document = messages(chat.id).document(message.id)
         batch.set(document, message.toNewFirestoreChatMessage(chat.expiresAt))
         batch.update(chats.document(chat.id), chat.stampFor(message.authorUid))
@@ -100,8 +99,8 @@ class FirestoreChatRemoteDataSource(private val firestore: FirebaseFirestore) : 
     }
 
     override suspend fun report(report: ChatMessageReport) {
-        val document = firestore.collection(REPORTS_COLLECTION).document(report.documentId)
-        firestore.runTransaction { transaction ->
+        val document = root.collection(REPORTS_COLLECTION).document(report.documentId)
+        root.firestore.runTransaction { transaction ->
             if (!transaction.get(document).exists()) transaction.set(document, report.toNewFirestoreReport())
         }.await()
     }

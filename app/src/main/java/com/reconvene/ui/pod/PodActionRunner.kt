@@ -5,6 +5,7 @@ import com.reconvene.data.auth.asMember
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
 import com.reconvene.data.repository.PodRepository
 import kotlinx.coroutines.CancellationException
@@ -70,6 +71,11 @@ class PodActionRunner(
     fun setHostNote(podId: String, user: SignedInUser, note: String) = start(podId) {
         podRepository.setHostNote(podId, user.uid, note)
         _message.value = PodMessage.NOTE_SAVED
+    }
+
+    fun report(podId: String, user: SignedInUser, reason: ReportReason) = start(podId) {
+        podRepository.reportPod(podId, user.uid, reason)
+        _message.value = PodMessage.REPORTED
     }
 
     // For a screen's own actions, so every message goes through one snackbar.

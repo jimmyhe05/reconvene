@@ -13,7 +13,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.reconvene.MainActivity
 import com.reconvene.R
-import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -32,29 +31,29 @@ object ReminderNotifications {
     }
 
     // "Problem set 6" / "Starts at 5:20 PM · Mugar Library, 2nd floor". The clock time rather than
-    // "in 15 min", which would be wrong if the reminder runs late.
-    fun show(context: Context, podId: String, title: String, building: String, meetingPoint: String, startsAt: Instant) {
+    // "in 15 min", since a reminder can come a few minutes early.
+    fun show(context: Context, reminder: PodReminder) {
         if (!canNotify(context)) return
         ensureChannel(context)
-        val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(startsAt.atZone(ZoneId.systemDefault()))
+        val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(reminder.startsAt.atZone(ZoneId.systemDefault()))
         val open = PendingIntent.getActivity(
             context,
-            podId.hashCode(),
+            reminder.podId.hashCode(),
             Intent(context, MainActivity::class.java)
-                .putExtra(EXTRA_POD_ID, podId)
+                .putExtra(EXTRA_POD_ID, reminder.podId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_clock)
-            .setContentTitle(title)
-            .setContentText(context.getString(R.string.reminder_text, time, building, meetingPoint))
+            .setContentTitle(reminder.title)
+            .setContentText(context.getString(R.string.reminder_text, time, reminder.building, reminder.meetingPoint))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
         try {
-            NotificationManagerCompat.from(context).notify(podId.hashCode(), notification)
+            NotificationManagerCompat.from(context).notify(reminder.podId.hashCode(), notification)
         } catch (e: SecurityException) {
             // Permission was taken away between the check and now.
         }

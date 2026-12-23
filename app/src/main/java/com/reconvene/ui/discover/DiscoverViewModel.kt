@@ -15,12 +15,17 @@ import com.reconvene.data.auth.actingUser
 import com.reconvene.data.location.GeoPoint
 import com.reconvene.data.location.LocationRepository
 import com.reconvene.data.location.UnavailableLocationRepository
+import com.reconvene.data.location.isWalkableToCampus
 import com.reconvene.data.location.walkingMinutesFrom
 import com.reconvene.data.model.Pod
+import com.reconvene.data.repository.GroupRepository
 import com.reconvene.data.repository.PodRepository
 import com.reconvene.ui.components.minuteTicks
 import com.reconvene.ui.pod.PodActionRunner
 import com.reconvene.ui.pod.PodMessage
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -32,11 +37,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import java.time.Clock
 
 class DiscoverViewModel(
     private val podRepository: PodRepository,
     private val authRepository: AuthRepository,
+    private val groupRepository: GroupRepository,
     private val clock: Clock,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
     private val locationRepository: LocationRepository = UnavailableLocationRepository,
@@ -55,6 +60,9 @@ class DiscoverViewModel(
 
     private var viewer: SignedInUser? = null
     private var loadJob: Job? = null
+
+    // When the pods were last asked for, or null while signed out.
+    private var loadedAt: Instant? = null
 
     // Only in memory, and only while Nearest first is on. Never saved.
     private val here = MutableStateFlow<Located>(Located.Off)
@@ -87,6 +95,14 @@ class DiscoverViewModel(
         if (_isRefreshing.value) return
         _isRefreshing.value = true
         loadPods(keepList = true, pulled = true)
+    }
+
+    // The screen calls this each time it comes into view, so pods other people just made show up without
+    // pulling. At most once a minute, since every load counts toward Firebase's free reads.
+    fun shown() {
+        val last = loadedAt ?: return
+        if (_isRefreshing.value || Duration.between(last, clock.instant()) < RELOAD_AFTER) return
+        loadPods(keepList = true)
     }
 
     // Takes a change to the current filter, not a whole new one, so typing and tapping a chip
@@ -130,10 +146,12 @@ class DiscoverViewModel(
             } catch (e: Exception) {
                 null
             }
-            here.value = point?.let { Located.At(it) } ?: Located.Off
-            fixIsApproximate = point != null && !precise
+            val nearPoint = point?.takeIf { it.isWalkableToCampus() }
+            here.value = nearPoint?.let { Located.At(it) } ?: Located.Off
+            fixIsApproximate = nearPoint != null && !precise
             when {
                 point == null -> actions.show(PodMessage.LOCATION_UNAVAILABLE)
+                nearPoint == null -> actions.show(PodMessage.LOCATION_FAR)
                 !precise -> actions.show(PodMessage.LOCATION_APPROXIMATE)
             }
         }
@@ -165,10 +183,12 @@ class DiscoverViewModel(
         loadJob?.cancel()
         val user = viewer
         if (user == null) {
+            loadedAt = null
             _uiState.value = DiscoverUiState.SignedOut
             if (pulled) _isRefreshing.value = false
             return
         }
+        loadedAt = clock.instant()
         if (!keepList || _uiState.value !is DiscoverUiState.Content) _uiState.value = DiscoverUiState.Loading
         loadJob = viewModelScope.launch {
             val refresh = MutableStateFlow(RefreshStatus.RUNNING)
@@ -184,7 +204,11 @@ class DiscoverViewModel(
                     if (pulled) _isRefreshing.value = false
                 }
             }
-            val pods = podRepository.observePods().combine(ticks) { pods, _ -> pods }
+            // If the block list can't be read, every pod shows rather than none.
+            val blocked = groupRepository.observeBlocked(user.uid).catch { emit(emptySet()) }
+            val pods = combine(podRepository.observePods(), blocked, ticks) { pods, blocked, _ ->
+                pods.filterNot { it.isHiddenFrom(user.uid, blocked) }
+            }
             combine(pods, refresh, actions.busyPodIds, filter, here) {
                     pods, refreshStatus, busy, filter, here ->
                 toUiState(pods, refreshStatus, user.uid, busy, filter, here)
@@ -253,6 +277,8 @@ class DiscoverViewModel(
     }
 
     companion object {
+        private val RELOAD_AFTER: Duration = Duration.ofMinutes(1)
+
         private const val FILTER_KEY = "filter"
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
@@ -261,6 +287,7 @@ class DiscoverViewModel(
                 DiscoverViewModel(
                     podRepository = container.podRepository,
                     authRepository = container.authRepository,
+                    groupRepository = container.groupRepository,
                     clock = container.clock,
                     savedStateHandle = createSavedStateHandle(),
                     locationRepository = container.locationRepository,

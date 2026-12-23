@@ -32,3 +32,6 @@ data object BlockedPeopleRoute
 
 @Serializable
 data object MeetingSafelyRoute
+
+@Serializable
+data object TermsRoute

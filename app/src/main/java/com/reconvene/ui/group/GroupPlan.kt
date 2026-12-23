@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -114,15 +115,18 @@ fun GroupPlan(
 @Composable
 private fun ProposeButton(replaces: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedButton(
-            shape = MaterialTheme.shapes.small,
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-        ) {
-            Text(stringResource(if (replaces) R.string.group_propose_other else R.string.group_propose))
+        val buttonModifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+        // With nothing proposed yet this is the main thing to do on the plan, so it's filled.
+        if (replaces) {
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onClick, enabled = enabled, modifier = buttonModifier) {
+                Text(stringResource(R.string.group_propose_other))
+            }
+        } else {
+            Button(shape = MaterialTheme.shapes.small, onClick = onClick, enabled = enabled, modifier = buttonModifier) {
+                Text(stringResource(R.string.group_propose))
+            }
         }
         if (replaces) {
             Text(
@@ -274,7 +278,17 @@ private fun VoteButtons(myVote: Boolean?, enabled: Boolean, onVote: (Boolean) ->
             if (isChosen) {
                 Button(shape = MaterialTheme.shapes.small, onClick = { onVote(canCome) }, enabled = enabled, modifier = buttonModifier) { content() }
             } else {
-                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onVote(canCome) }, enabled = enabled, modifier = buttonModifier) { content() }
+                // Ink instead of the usual grey, which looks like it can't be tapped. Not filled, since
+                // that marks the answer already given.
+                val ink = ReconveneTheme.colors.ink
+                OutlinedButton(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { onVote(canCome) },
+                    enabled = enabled,
+                    modifier = buttonModifier,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+                    border = BorderStroke(1.dp, if (enabled) ink else MaterialTheme.colorScheme.outlineVariant),
+                ) { content() }
             }
         }
     }

@@ -1,6 +1,9 @@
 package com.reconvene.ui.groups
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -26,15 +29,15 @@ import com.reconvene.data.repository.OfflineFirstChatRepository
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.OfflineFirstPodRepository
 import com.reconvene.ui.theme.ReconveneTheme
+import java.time.Clock
+import java.time.Duration
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Clock
-import java.time.Duration
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 @RunWith(AndroidJUnit4::class)
 class GroupsScreenTest {
@@ -43,7 +46,8 @@ class GroupsScreenTest {
     val composeRule = createComposeRule()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val zone = ZoneId.of("America/New_York")
+    // The screen shows times in the phone's zone, so the test has to use it too.
+    private val zone = ZoneId.systemDefault()
     private val clock = Clock.fixed(ZonedDateTime.of(2026, 11, 17, 10, 0, 0, 0, zone).toInstant(), zone)
     private val database = Room.inMemoryDatabaseBuilder(context, ReconveneDatabase::class.java).build()
 
@@ -144,5 +148,29 @@ class GroupsScreenTest {
         // Android puts a narrow space before AM, so the time is matched in parts.
         composeRule.onNode(hasText("NEXT") and hasText("Tomorrow, 11:00", substring = true) and hasText("· GSU", substring = true))
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun beingAskedToHostShowsOnlyOnTheAskedMembersCard() {
+        val group = sampleGroups(clock).first { it.isMember(LOCAL_USER.uid) && it.hostUid != LOCAL_USER.uid }.copy(proposal = null)
+        val you = group.members.first { it.uid == LOCAL_USER.uid }
+        val other = group.members.first { it.uid != LOCAL_USER.uid && it.uid != group.hostUid }
+        var shown by mutableStateOf(group.withHandoverOffered(you))
+        composeRule.setContent {
+            ReconveneTheme {
+                GroupsContent(
+                    GroupsUiState.Content(
+                        invites = emptyList(), groups = listOf(shown), viewerUid = LOCAL_USER.uid, now = clock.instant(),
+                    ),
+                )
+            }
+        }
+        val asked = context.getString(R.string.groups_asked_to_host, group.hostName)
+
+        composeRule.onNodeWithText(asked).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.groups_needs_answer)).assertIsDisplayed()
+
+        shown = group.withHandoverOffered(other)
+        composeRule.onNodeWithText(asked).assertDoesNotExist()
     }
 }

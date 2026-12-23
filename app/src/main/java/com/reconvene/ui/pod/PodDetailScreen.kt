@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -31,12 +33,16 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +62,7 @@ import com.reconvene.data.location.mapLink
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
 import com.reconvene.data.remote.samplePods
 import com.reconvene.ui.components.EmptyState
@@ -65,6 +72,8 @@ import com.reconvene.ui.discover.PodBadges
 import com.reconvene.ui.discover.hintRes
 import com.reconvene.ui.discover.labelRes
 import com.reconvene.ui.discover.podTimeText
+import com.reconvene.ui.group.BlockDialog
+import com.reconvene.ui.group.ReportDialog
 import com.reconvene.ui.theme.ReconveneTheme
 import java.time.Clock
 import java.time.Instant
@@ -93,6 +102,8 @@ fun PodDetailScreen(
         onSaveNote = viewModel::setHostNote,
         onStartTimer = viewModel::startTimer,
         onStopTimer = viewModel::stopTimer,
+        onReport = viewModel::report,
+        onBlock = viewModel::block,
         currentTime = viewModel::currentTime,
         onOpenMaps = { pod ->
             try {
@@ -131,6 +142,8 @@ fun PodDetailContent(
     onSaveNote: (String) -> Unit = {},
     onStartTimer: (TimerKind, Int) -> Unit = { _, _ -> },
     onStopTimer: () -> Unit = {},
+    onReport: (ReportReason) -> Unit = {},
+    onBlock: (uid: String) -> Unit = {},
     // What the focus timer counts down from; the app passes its clock so tests can fix it.
     currentTime: () -> Instant = { Instant.now() },
     onOpenMaps: (Pod) -> Unit = {},
@@ -203,6 +216,8 @@ fun PodDetailContent(
                     onSetQuickState = onSetQuickState,
                     onSaveNote = onSaveNote,
                     timer = TimerActions(onStartTimer, onStopTimer, currentTime),
+                    onReport = onReport,
+                    onBlock = onBlock,
                     onOpenGroup = onOpenGroup,
                     onOpenMaps = { onOpenMaps(uiState.pod) },
                     onAddToCalendar = { place -> onAddToCalendar(uiState.pod, place) },
@@ -245,6 +260,8 @@ private fun PodDetails(
     onSetQuickState: (QuickState?) -> Unit,
     onSaveNote: (String) -> Unit,
     timer: TimerActions,
+    onReport: (ReportReason) -> Unit,
+    onBlock: (uid: String) -> Unit,
     onOpenGroup: (groupId: String) -> Unit,
     onOpenMaps: () -> Unit,
     onAddToCalendar: (place: String) -> Unit,
@@ -309,10 +326,11 @@ private fun PodDetails(
                     onStop = timer.onStop,
                 )
             }
-            WhoIsGoing(uiState, onSetQuickState)
+            WhoIsGoing(uiState, onSetQuickState, onBlock)
             if (uiState.keep != KeepOption.HIDDEN) {
                 KeepGroupSection(pod, isKeeping = uiState.keep == KeepOption.KEEPING, onKeep = onKeep)
             }
+            if (uiState.canReport) ReportPod(pod.hostName, isBusy = uiState.isBusy, onReport = onReport)
         }
         if (uiState.viewerUid != null) {
             HorizontalDivider()
@@ -320,6 +338,31 @@ private fun PodDetails(
                 PodActions(pod, uiState.now, uiState.viewerUid, uiState.isBusy, onJoin, onLeave, onCancel)
             }
         }
+    }
+}
+
+// Last on the page and quiet: it's rarely needed, but always there.
+@Composable
+private fun ReportPod(hostName: String, isBusy: Boolean, onReport: (ReportReason) -> Unit) {
+    var reporting by rememberSaveable { mutableStateOf(false) }
+    TextButton(
+        onClick = { reporting = true },
+        enabled = !isBusy,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Text(stringResource(R.string.pod_report))
+    }
+    if (reporting) {
+        ReportDialog(
+            title = stringResource(R.string.pod_report_title),
+            authorName = hostName,
+            onReport = { reason ->
+                reporting = false
+                onReport(reason)
+            },
+            onDismiss = { reporting = false },
+        )
     }
 }
 
@@ -368,8 +411,14 @@ private class TimerActions(
 )
 
 @Composable
-private fun WhoIsGoing(uiState: PodDetailUiState.Content, onSetQuickState: (QuickState?) -> Unit) {
+private fun WhoIsGoing(
+    uiState: PodDetailUiState.Content,
+    onSetQuickState: (QuickState?) -> Unit,
+    onBlock: (uid: String) -> Unit,
+) {
     val pod = uiState.pod
+    // Who's being blocked, by id, so the dialog survives rotation.
+    var blockingUid by rememberSaveable { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -393,14 +442,34 @@ private fun WhoIsGoing(uiState: PodDetailUiState.Content, onSetQuickState: (Quic
                     state = pod.stateOf(member.uid),
                     isHost = member.uid == pod.hostUid,
                     isYou = member.uid == uiState.viewerUid,
+                    isBlocked = member.uid in uiState.blocked,
+                    onBlock = if (uiState.canBlock(member.uid)) ({ blockingUid = member.uid }) else null,
                 )
             }
         }
     }
+    pod.members.firstOrNull { it.uid == blockingUid }?.let { member ->
+        BlockDialog(
+            authorName = member.name,
+            onBlock = {
+                blockingUid = null
+                onBlock(member.uid)
+            },
+            onDismiss = { blockingUid = null },
+        )
+    }
 }
 
 @Composable
-private fun MemberRow(member: PodMember, state: QuickState?, isHost: Boolean, isYou: Boolean) {
+private fun MemberRow(
+    member: PodMember,
+    state: QuickState?,
+    isHost: Boolean,
+    isYou: Boolean,
+    isBlocked: Boolean,
+    // null hides the menu.
+    onBlock: (() -> Unit)?,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -415,7 +484,29 @@ private fun MemberRow(member: PodMember, state: QuickState?, isHost: Boolean, is
             state?.let { Tag(stringResource(it.labelRes), accent = it == QuickState.HERE) }
         }
         if (isYou) Tag(stringResource(R.string.pod_detail_you))
+        if (isBlocked) Tag(stringResource(R.string.pod_detail_blocked))
         if (isHost) Tag(stringResource(R.string.pod_detail_host), accent = true)
+        if (onBlock != null) MemberMenu(member.name, onBlock)
+    }
+}
+
+// The same menu button as on a group message.
+@Composable
+private fun MemberMenu(name: String, onBlock: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.pod_member_options, name))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.group_block_name, name)) },
+                onClick = {
+                    open = false
+                    onBlock()
+                },
+            )
+        }
     }
 }
 

@@ -5,19 +5,12 @@ import com.reconvene.data.auth.UnavailableAuthRepository
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
 import com.reconvene.data.repository.PodRepository
 import com.reconvene.testing.MainDispatcherRule
 import com.reconvene.testing.TERRIER
 import com.reconvene.testing.TestAuthRepository
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
 import java.io.IOException
 import java.time.Clock
 import java.time.Duration
@@ -26,6 +19,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
 
 class CreatePodViewModelTest {
 
@@ -77,6 +78,18 @@ class CreatePodViewModelTest {
         viewModel.updateForm(viewModel.uiState.value.form.copy(title = "Algorithms"))
         assertNull(viewModel.uiState.value.errors.title)
         assertEquals(FormError.BUILDING_MISSING, viewModel.uiState.value.errors.building)
+    }
+
+    // The screen scrolls to the first problem each time this goes up.
+    @Test
+    fun onlyAFailedCreateCountsAsAFailedAttempt() {
+        viewModel.create()
+        viewModel.create()
+        assertEquals(2, viewModel.uiState.value.failedAttempts)
+
+        fillIn()
+        viewModel.create()
+        assertEquals(2, viewModel.uiState.value.failedAttempts)
     }
 
     @Test
@@ -203,6 +216,8 @@ private class MovingClock(var now: Instant, private val zone: ZoneId) : Clock() 
 }
 
 private class RecordingPodRepository : PodRepository {
+    override suspend fun reportPod(podId: String, reporterUid: String, reason: ReportReason) = Unit
+
     val created = mutableListOf<Pod>()
     var shouldFail = false
 

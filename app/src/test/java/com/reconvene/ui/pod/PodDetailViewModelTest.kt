@@ -9,11 +9,15 @@ import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
 import com.reconvene.data.model.toNewGroup
+import com.reconvene.data.remote.FakeChatRemoteDataSource
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
 import com.reconvene.data.remote.GroupRemoteDataSource
+import com.reconvene.data.repository.OfflineFirstChatRepository
 import com.reconvene.data.repository.OfflineFirstGroupRepository
+import com.reconvene.testing.FakeChatDao
 import com.reconvene.testing.FakeGroupDao
 import com.reconvene.testing.FakeMessageDao
 import com.reconvene.testing.GroupTestPodDao
@@ -22,6 +26,11 @@ import com.reconvene.testing.TERRIER
 import com.reconvene.testing.TestAuthRepository
 import com.reconvene.testing.TestPodRepository
 import com.reconvene.testing.testPod
+import java.io.IOException
+import java.time.Clock
+import java.time.Duration
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -33,11 +42,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
-import java.time.Clock
-import java.time.Duration
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PodDetailViewModelTest {
@@ -55,9 +59,13 @@ class PodDetailViewModelTest {
     // Groups read the pod from Room, so a pod the host keeps is stored there too.
     private val groupPodDao = GroupTestPodDao()
     private val messageDao = FakeMessageDao()
+    private val groupDao = FakeGroupDao(messageDao)
     private val groupRemote = FailingCreateRemote(FakeGroupRemoteDataSource(clock, delayMillis = 300))
     private val groupRepository =
-        OfflineFirstGroupRepository(FakeGroupDao(messageDao), messageDao, groupPodDao, groupRemote, clock) { "kept" }
+        OfflineFirstGroupRepository(groupDao, messageDao, groupPodDao, groupRemote, clock) { "kept" }
+
+    private val chats =
+        OfflineFirstChatRepository(FakeChatDao(), groupDao, FakeChatRemoteDataSource(FakeGroupRemoteDataSource(clock), clock), groupRemote, clock)
 
     // Terrier hosts it, Maya joined, and it started 10 minutes ago.
     private val running = pod.copy(
@@ -68,12 +76,12 @@ class PodDetailViewModelTest {
         members = listOf(PodMember(TERRIER.uid, "Terrier"), PodMember("maya", "Maya")),
     )
 
-    private fun viewModel() = PodDetailViewModel("a1", repository, groupRepository, auth, clock)
+    private fun viewModel() = PodDetailViewModel("a1", repository, groupRepository, chats, auth, clock)
 
     @Test
     fun aPodYouJustCreatedIsConfirmedOnce() = runTest {
         repository.cache(listOf(pod))
-        val viewModel = PodDetailViewModel("a1", repository, groupRepository, auth, clock, justCreated = true)
+        val viewModel = PodDetailViewModel("a1", repository, groupRepository, chats, auth, clock, justCreated = true)
         watch(viewModel)
 
         assertEquals(PodMessage.CREATED, viewModel.message.value)
@@ -82,9 +90,53 @@ class PodDetailViewModelTest {
     }
 
     @Test
+    fun reportingAPodThanksYouOrSaysItFailed() = runTest {
+        repository.cache(listOf(pod))
+        val viewModel = viewModel()
+        watch(viewModel)
+
+        viewModel.report(ReportReason.SPAM)
+        advanceUntilIdle()
+        assertEquals(listOf(Triple("a1", TERRIER.uid, ReportReason.SPAM)), repository.reports)
+        assertEquals(PodMessage.REPORTED, viewModel.message.value)
+
+        repository.reportError = IOException("offline")
+        viewModel.report(ReportReason.OTHER)
+        advanceUntilIdle()
+        assertEquals(PodMessage.FAILED, viewModel.message.value)
+    }
+
+    @Test
+    fun blockingSomeoneGoingSavesTheirNameAndMarksThem() = runTest {
+        repository.cache(listOf(running))
+        val viewModel = viewModel()
+        watch(viewModel)
+        fun content() = viewModel.uiState.value as PodDetailUiState.Content
+        assertEquals(true, content().canBlock("maya"))
+        assertEquals(false, content().canBlock(TERRIER.uid))
+
+        viewModel.block("maya")
+        advanceUntilIdle()
+
+        assertEquals(listOf(PodMember("maya", "Maya")), groupRepository.observeBlockedPeople(TERRIER.uid).first())
+        assertEquals(PodMessage.BLOCKED, viewModel.message.value)
+        assertEquals(setOf("maya"), content().blocked)
+        assertEquals(false, content().canBlock("maya"))
+    }
+
+    @Test
+    fun theHostCantReportTheirOwnPod() = runTest {
+        repository.cache(listOf(running))
+        val viewModel = viewModel()
+        watch(viewModel)
+
+        assertEquals(false, (viewModel.uiState.value as PodDetailUiState.Content).canReport)
+    }
+
+    @Test
     fun theWalkingTimeFromDiscoverShowsWithThePod() = runTest {
         repository.cache(listOf(pod))
-        val viewModel = PodDetailViewModel("a1", repository, groupRepository, auth, clock, walkMinutes = 6)
+        val viewModel = PodDetailViewModel("a1", repository, groupRepository, chats, auth, clock, walkMinutes = 6)
         watch(viewModel)
 
         assertEquals(6, (viewModel.uiState.value as PodDetailUiState.Content).walkMinutes)
@@ -95,7 +147,7 @@ class PodDetailViewModelTest {
         repository.cache(listOf(pod.copy(groupId = "g1")))
         // The sample groups are built around LOCAL_USER, who is in g1; Terrier isn't.
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { groupRepository.syncGroups(LOCAL_USER.uid) }
-        val member = PodDetailViewModel("a1", repository, groupRepository, TestAuthRepository(LOCAL_USER), clock)
+        val member = PodDetailViewModel("a1", repository, groupRepository, chats, TestAuthRepository(LOCAL_USER), clock)
         watch(member)
         val outsider = viewModel()
         watch(outsider)

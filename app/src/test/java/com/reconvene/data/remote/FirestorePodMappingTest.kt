@@ -2,16 +2,18 @@ package com.reconvene.data.remote
 
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.PodReport
 import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
 import com.reconvene.testing.testPod
+import java.time.Instant
+import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.Instant
-import java.util.Date
 
 class FirestorePodMappingTest {
 
@@ -128,5 +130,19 @@ class FirestorePodMappingTest {
         val running = PodTimer(TimerKind.BREAK, 5, noon)
 
         assertFalse(PodFields.TIMER in testPod(id = "a1", startsAt = noon).withTimer(running).toFirestore())
+    }
+
+    @Test
+    fun aReportCopiesWhatPeopleWroteOnThePod() {
+        val pod = testPod(id = "a1", startsAt = noon).withHostNote("Cash only")
+        val report = PodReport(pod, reporterUid = "ana", reason = ReportReason.SPAM)
+        val data = report.toNewFirestoreReport()
+
+        assertEquals("pod_a1_ana", report.documentId)
+        assertEquals(pod.hostUid, data[ReportFields.TARGET_UID])
+        assertEquals(pod.title, data[PodFields.TITLE])
+        assertEquals("Cash only", data[PodFields.HOST_NOTE])
+        assertEquals("SPAM", data[ReportFields.REASON])
+        assertFalse(ReportFields.MESSAGE_ID in data)
     }
 }

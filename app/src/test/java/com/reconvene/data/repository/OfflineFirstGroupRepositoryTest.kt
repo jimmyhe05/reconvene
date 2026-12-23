@@ -201,6 +201,23 @@ class OfflineFirstGroupRepositoryTest {
     }
 
     @Test
+    fun messagesOfADeletedAccountLeaveThePhoneButFailedOnesStay() = runTest {
+        syncGroups()
+        backgroundScope.launch { repository.syncMessages("g3") }
+        runCurrent()
+        remote.failSends = true
+        repository.sendMessage("g3", you, "Never arrived")
+        assertTrue(repository.observeMessages("g3").first().any { message -> message.authorUid == noah.uid })
+
+        remote.inner.deleteMessagesFrom(noah.uid)
+        runCurrent()
+
+        val left = repository.observeMessages("g3").first()
+        assertTrue(left.none { message -> message.authorUid == noah.uid })
+        assertTrue(left.any { message -> message.text == "Never arrived" })
+    }
+
+    @Test
     fun aFailedMessageStaysAndCanBeRetried() = runTest {
         syncGroups()
         remote.failSends = true
@@ -245,7 +262,7 @@ class OfflineFirstGroupRepositoryTest {
 }
 
 // Lets a test make sending fail, the way a refused or broken write would.
-private class FlakyRemote(private val inner: GroupRemoteDataSource) : GroupRemoteDataSource by inner {
+private class FlakyRemote(val inner: FakeGroupRemoteDataSource) : GroupRemoteDataSource by inner {
     var failSends = false
 
     override suspend fun sendMessage(message: GroupMessage) {

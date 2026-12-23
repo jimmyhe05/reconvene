@@ -196,6 +196,7 @@ object ReportFields {
     const val MESSAGE_ID = "messageId"
     const val REPORTER_UID = "reporterUid"
     const val TARGET_UID = "targetUid"
+    const val TEXT = "text"
     const val REASON = "reason"
 
     // Set by the server.
@@ -210,6 +211,7 @@ fun MessageReport.toNewFirestoreReport(): Map<String, Any> = mapOf(
     ReportFields.MESSAGE_ID to messageId,
     ReportFields.REPORTER_UID to reporterUid,
     ReportFields.TARGET_UID to targetUid,
+    ReportFields.TEXT to text,
     ReportFields.REASON to reason.name,
     ReportFields.CREATED_AT to FieldValue.serverTimestamp(),
 )

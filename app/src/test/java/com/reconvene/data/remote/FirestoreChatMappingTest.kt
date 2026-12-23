@@ -96,7 +96,7 @@ class FirestoreChatMappingTest {
 
         assertEquals("m1_ben", report.documentId)
         assertEquals(chat.id, data[ChatReportFields.CHAT_ID])
-        assertEquals("Hi", data[ChatReportFields.TEXT])
+        assertEquals("Hi", data[ReportFields.TEXT])
         assertEquals("ana", data[ReportFields.TARGET_UID])
         assertEquals("HARASSMENT", data[ReportFields.REASON])
         assertTrue(data[ReportFields.CREATED_AT] is FieldValue)

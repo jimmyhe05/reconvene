@@ -3,6 +3,7 @@ package com.reconvene.data.repository
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -48,4 +49,11 @@ interface PodRepository {
     suspend fun startTimer(podId: String, uid: String, kind: TimerKind, minutes: Int)
 
     suspend fun stopTimer(podId: String, uid: String)
+
+    // Tells us about a pod that breaks the rules. Its host isn't told.
+    suspend fun reportPod(podId: String, reporterUid: String, reason: ReportReason)
+
+    // Empties the stored pods when the user changes, so a deleted name or a reviewer's samples never show
+    // for the next person.
+    suspend fun clear() = Unit
 }

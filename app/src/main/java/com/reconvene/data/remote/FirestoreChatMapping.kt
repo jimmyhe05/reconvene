@@ -36,12 +36,9 @@ object ChatMessageFields {
     const val EXPIRES_AT = "expiresAt"
 }
 
-// A report of a private message has a group report's fields (ReportFields) without groupId, and these.
+// A report of a private message has a group report's fields (ReportFields) without groupId, and this.
 object ChatReportFields {
     const val CHAT_ID = "chatId"
-
-    // The message's text, since the chat is deleted later.
-    const val TEXT = "text"
 }
 
 // The chat as it's started. The server fills in the time of its first message.
@@ -98,7 +95,7 @@ fun ChatMessageReport.toNewFirestoreReport(): Map<String, Any> = mapOf(
     ReportFields.MESSAGE_ID to messageId,
     ReportFields.REPORTER_UID to reporterUid,
     ReportFields.TARGET_UID to targetUid,
-    ChatReportFields.TEXT to text,
+    ReportFields.TEXT to text,
     ReportFields.REASON to reason.name,
     ReportFields.CREATED_AT to FieldValue.serverTimestamp(),
 )

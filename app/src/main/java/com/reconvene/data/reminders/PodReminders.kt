@@ -12,13 +12,21 @@ data class PodReminder(
     val building: String,
     val meetingPoint: String,
     val startsAt: Instant,
+    val endsAt: Instant,
     val remindAt: Instant,
-)
+) {
+    // Names this reminder in the log of shown ones. With the time in it, a pod whose reminder is moved
+    // to a later time is reminded of again.
+    val key: String get() = "$podId@${remindAt.toEpochMilli()}"
+}
 
-// The reminders that should be waiting right now: one per pod the signed-in user is in that isn't
-// canceled and whose reminder time is still ahead. Leaving a pod, its cancellation, signing out or
-// turning reminders off drops it from the list, and the scheduler cancels it.
-fun remindersFor(pods: List<Pod>, uid: String?, lead: ReminderLead, now: Instant): List<PodReminder> {
+// How long before its time a reminder may show. Without the exact alarm permission Android wants at
+// least this much room, and early is better than after the pod started.
+val EARLIEST_BEFORE: Duration = Duration.ofMinutes(10)
+
+// Every reminder for the signed-in user's pods, past ones too, soonest first. Leaving a pod, its
+// cancellation, signing out or turning reminders off drops it from the list.
+private fun allReminders(pods: List<Pod>, uid: String?, lead: ReminderLead): List<PodReminder> {
     if (uid == null || lead == ReminderLead.OFF) return emptyList()
     return pods
         .filter { pod -> pod.hasMember(uid) && !pod.canceled }
@@ -29,9 +37,28 @@ fun remindersFor(pods: List<Pod>, uid: String?, lead: ReminderLead, now: Instant
                 building = pod.building,
                 meetingPoint = pod.meetingPoint,
                 startsAt = pod.startsAt,
+                endsAt = pod.endsAt,
                 remindAt = pod.startsAt.minus(Duration.ofMinutes(lead.minutes.toLong())),
             )
         }
-        .filter { reminder -> reminder.remindAt > now }
         .sortedBy { reminder -> reminder.remindAt }
 }
+
+// The reminders still to come: not shown yet, and their time is ahead.
+fun remindersFor(pods: List<Pod>, uid: String?, lead: ReminderLead, now: Instant, shown: Set<String> = emptySet()): List<PodReminder> =
+    allReminders(pods, uid, lead).filter { reminder -> reminder.remindAt > now && reminder.key !in shown }
+
+// What to show when the alarm set for alarmTime goes off. That can be a little early, or late if the
+// phone was in deep sleep, so it takes every reminder from alarmTime on whose turn has come.
+fun dueReminders(
+    pods: List<Pod>,
+    uid: String?,
+    lead: ReminderLead,
+    alarmTime: Instant,
+    now: Instant,
+    shown: Set<String>,
+): List<PodReminder> =
+    allReminders(pods, uid, lead).filter { reminder ->
+        reminder.remindAt >= alarmTime && reminder.remindAt <= now.plus(EARLIEST_BEFORE) &&
+            reminder.endsAt > now && reminder.key !in shown
+    }

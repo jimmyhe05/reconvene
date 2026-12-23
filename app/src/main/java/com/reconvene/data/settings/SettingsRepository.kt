@@ -34,7 +34,16 @@ interface SettingsRepository {
     val reminderLead: Flow<ReminderLead>
 
     suspend fun setReminderLead(lead: ReminderLead)
+
+    // Whether this account agreed to the current terms on this phone. Another account, or a new version
+    // of the terms, asks again.
+    fun hasAcceptedTerms(uid: String): Flow<Boolean>
+
+    suspend fun acceptTerms(uid: String)
 }
+
+// Raise this when the terms (terms_* in strings.xml) change in a way people should agree to again.
+const val TERMS_VERSION = 1
 
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -59,6 +68,15 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         }
     }
 
+    override fun hasAcceptedTerms(uid: String): Flow<Boolean> =
+        store.data.map { preferences -> preferences[TERMS_ACCEPTED] == acceptance(uid) }
+
+    override suspend fun acceptTerms(uid: String) {
+        store.edit { settings -> settings[TERMS_ACCEPTED] = acceptance(uid) }
+    }
+
+    private fun acceptance(uid: String) = "$TERMS_VERSION:$uid"
+
     // A number out of range, say from a newer build, counts as off. Builds before typed times saved
     // one of three names instead, which still read as the time they meant.
     private fun reminderLeadIn(preferences: Preferences): ReminderLead {
@@ -78,6 +96,7 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
     private companion object {
         val APPEARANCE = stringPreferencesKey("appearance")
         val REMINDER_MINUTES = intPreferencesKey("reminder_lead_minutes")
+        val TERMS_ACCEPTED = stringPreferencesKey("terms_accepted")
         val OLD_REMINDER_LEAD = stringPreferencesKey("reminder_lead")
     }
 }

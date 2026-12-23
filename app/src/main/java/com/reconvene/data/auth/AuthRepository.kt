@@ -9,9 +9,13 @@ data class SignedInUser(
     val uid: String,
     val email: String,
     val displayName: String?,
+    // Google Play's review account, which works in its own sandbox (ReviewSandbox.kt).
+    val isReviewer: Boolean = false,
 )
 
 class NotBuAccountException : Exception("Only verified @bu.edu Google accounts can sign in")
+
+class DifferentAccountException : Exception("That isn't the signed-in account")
 
 interface AuthRepository {
     // False when the build has no Firebase settings, so there is nothing to sign in to.
@@ -22,7 +26,18 @@ interface AuthRepository {
 
     suspend fun signInWithGoogleIdToken(idToken: String): SignedInUser
 
+    // The only sign-in with a password. The rules allow it nothing unless the account is listed as a
+    // reviewer in the Firebase console.
+    suspend fun signInAsReviewer(email: String, password: String): SignedInUser
+
     suspend fun signOut()
+
+    // Checks that the person holding the phone is the signed-in user, which Firebase wants just before
+    // deleting an account. Throws DifferentAccountException for anyone else's token.
+    suspend fun confirmUser(idToken: String)
+
+    // Deletes the sign-in itself, which also signs out.
+    suspend fun deleteUser()
 }
 
 const val BU_EMAIL_DOMAIN = "bu.edu"
@@ -38,7 +53,11 @@ object UnavailableAuthRepository : AuthRepository {
     override val currentUser: Flow<SignedInUser?> = flowOf(null)
     override suspend fun signInWithGoogleIdToken(idToken: String): SignedInUser =
         throw UnsupportedOperationException("Sign-in needs the Firebase settings in local.properties")
+    override suspend fun signInAsReviewer(email: String, password: String): SignedInUser =
+        throw UnsupportedOperationException("Sign-in needs the Firebase settings in local.properties")
     override suspend fun signOut() = Unit
+    override suspend fun confirmUser(idToken: String) = Unit
+    override suspend fun deleteUser() = Unit
 }
 
 // When no Firebase:

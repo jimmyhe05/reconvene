@@ -169,7 +169,11 @@ private fun MemberList(uiState: GroupUiState.Content, onMessage: (uid: String) -
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            text = pluralStringResource(R.plurals.group_members_count, group.size, group.size),
+            text = pluralStringResource(
+                if (group.invited.isEmpty()) R.plurals.group_members_count else R.plurals.group_members_count_invited,
+                group.size,
+                group.size,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = ReconveneTheme.colors.inkMuted,
         )

@@ -16,29 +16,34 @@ import com.reconvene.data.model.Group
 import com.reconvene.data.model.GroupActionException
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
 import com.reconvene.data.repository.GroupRepository
 import com.reconvene.data.repository.PodRepository
+import com.reconvene.data.repository.PrivateChatRepository
 import com.reconvene.ui.components.minuteTicks
 import com.reconvene.ui.navigation.PodDetailRoute
+import java.time.Clock
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.Instant
 
 class PodDetailViewModel(
     private val podId: String,
     private val podRepository: PodRepository,
     private val groupRepository: GroupRepository,
+    private val chatRepository: PrivateChatRepository,
     authRepository: AuthRepository,
     private val clock: Clock,
     private val walkMinutes: Int? = null,
@@ -64,11 +69,18 @@ class PodDetailViewModel(
         keeping,
     ) { groups, isKeeping -> KeepStatus(groups.any { it.fromPodId == podId }, isKeeping, groups) }
 
+    // Everyone the viewer blocked, or nobody while the list can't be read.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val blocked: Flow<Set<String>> = viewer.flatMapLatest { user ->
+        if (user == null) flowOf(emptySet()) else groupRepository.observeBlocked(user.uid).catch { emit(emptySet()) }
+    }
+
     val uiState: StateFlow<PodDetailUiState> =
         combine(podRepository.observePod(podId).combine(ticks) { pod, _ -> pod }, viewer, refresh, actions.busyPodIds, keepStatus) {
                 pod, user, refresh, busy, keep ->
             toUiState(pod, user, refresh, podId in busy, keep)
         }
+            .combine(blocked) { state, blocked -> if (state is PodDetailUiState.Content) state.copy(blocked = blocked) else state }
             .catch { emit(PodDetailUiState.Error) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PodDetailUiState.Loading)
 
@@ -134,6 +146,29 @@ class PodDetailViewModel(
     fun stopTimer() {
         val user = viewer.value ?: return
         actions.stopTimer(podId, user)
+    }
+
+    fun report(reason: ReportReason) {
+        val user = viewer.value ?: return
+        actions.report(podId, user, reason)
+    }
+
+    // The same block list groups use, saved with their name so Profile can list them. Any private chat
+    // with them is deleted too.
+    fun block(blockedUid: String) {
+        val user = viewer.value ?: return
+        val person = (uiState.value as? PodDetailUiState.Content)?.pod?.members?.firstOrNull { it.uid == blockedUid } ?: return
+        viewModelScope.launch {
+            try {
+                groupRepository.block(user.uid, person)
+                chatRepository.endChatsWith(user.uid, blockedUid)
+                actions.show(PodMessage.BLOCKED)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                actions.show(PodMessage.FAILED)
+            }
+        }
     }
 
     // The focus timer reads this every second while it runs.
@@ -230,6 +265,7 @@ class PodDetailViewModel(
                     podId = route.podId,
                     podRepository = container.podRepository,
                     groupRepository = container.groupRepository,
+                    chatRepository = container.chatRepository,
                     authRepository = container.authRepository,
                     clock = container.clock,
                     walkMinutes = route.walkMinutes,

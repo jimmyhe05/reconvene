@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Replaces these texts in the demo build only. The demo has no sign-in, so Profile explains it instead. -->
+<resources>
+    <string name="app_name">Reconvene Demo</string>
+    <string name="profile_sign_in_intro">You\'re trying the demo</string>
+    <string name="profile_sign_in_unavailable">The people, pods and groups are made up, and you don\'t need an account. What you do stays on this phone and starts over when the app closes, and nobody will answer your messages.\n\nIn the full app, BU students sign in with their BU email, and Profile shows their semester, reminders and settings.</string>
+</resources>

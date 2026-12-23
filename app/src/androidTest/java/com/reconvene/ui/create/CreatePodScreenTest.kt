@@ -28,6 +28,7 @@ import com.reconvene.data.auth.UnavailableAuthRepository
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
 import com.reconvene.data.repository.PodRepository
 import com.reconvene.ui.theme.ReconveneTheme
@@ -84,6 +85,20 @@ class CreatePodScreenTest {
         assertEquals("Algorithms exam review", pod.title)
         assertEquals("Mugar Library", pod.building)
         assertEquals("You", pod.hostName)
+    }
+
+    // The button is at the bottom of the form, so the problem has to come to the user.
+    @Test
+    fun aFailedCreateScrollsToTheFirstProblem() {
+        composeRule.setContent {
+            ReconveneTheme {
+                CreatePodScreen(onBack = {}, onCreated = {}, viewModel = viewModel)
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.action_create_pod)).performScrollTo().performClick()
+
+        composeRule.onNodeWithText(string(R.string.error_topic_too_short, TOPIC_MIN)).assertIsDisplayed()
     }
 
     @Test
@@ -303,6 +318,8 @@ class CreatePodScreenTest {
 }
 
 private class RecordingPodRepository : PodRepository {
+    override suspend fun reportPod(podId: String, reporterUid: String, reason: ReportReason) = Unit
+
     val created = mutableListOf<Pod>()
 
     override fun observePods(): Flow<List<Pod>> = flowOf(created)

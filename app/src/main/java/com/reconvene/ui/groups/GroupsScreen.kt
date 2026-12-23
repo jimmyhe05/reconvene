@@ -281,6 +281,17 @@ private fun GroupCard(
                 if (newPrivateMessage) Tag(stringResource(R.string.groups_new_private_message), accent = true)
             }
         }
+        // The host can't leave until this is answered, so it shows before the group is opened.
+        if (group.asksToHost(viewerUid, now)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.groups_asked_to_host, group.hostName), style = MaterialTheme.typography.bodyMedium)
+                Tag(stringResource(R.string.groups_needs_answer), accent = true)
+            }
+        }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         NextSession(next, now)
     }

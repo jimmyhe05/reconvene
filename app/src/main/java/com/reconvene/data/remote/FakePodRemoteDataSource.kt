@@ -1,20 +1,23 @@
 package com.reconvene.data.remote
 
+import com.reconvene.data.auth.LOCAL_USER
+import com.reconvene.data.auth.asMember
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.PodReport
 import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
-import java.time.Clock
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
 
 // Keeps the sample pods in memory like a tiny server, so a refresh returns what was joined, left,
 // canceled or created. They reset when the app restarts.
@@ -49,15 +52,39 @@ class FakePodRemoteDataSource(private val clock: Clock) : PodRemoteDataSource {
 
     override suspend fun setTimer(pod: Pod, uid: String, timer: PodTimer?): Pod = store(pod.withTimer(timer))
 
+    // Reports go nowhere without a server.
+    override suspend fun reportPod(report: PodReport) = Unit
+
     private fun store(pod: Pod): Pod {
         pods.update { current -> (current ?: samples()) + (pod.id to pod) }
         return pod
     }
 
-    private fun samples(): Map<String, Pod> = samplePods(clock).associateBy { pod -> pod.id }
+    private fun samples(): Map<String, Pod> = (samplePods(clock) + yourSamplePod(clock)).associateBy { pod -> pod.id }
 }
 
 private fun sampleMember(name: String) = PodMember(uid = "sample-${name.lowercase()}", name = name)
+
+// A pod the user hosts, already on and with people in it. No one can join a pod they create here, and
+// a host alone can't keep a group.
+internal fun yourSamplePod(clock: Clock): Pod {
+    val now = clock.instant()
+    val you = LOCAL_USER.asMember()
+    return Pod(
+        id = "a8",
+        title = "Statistics homework",
+        course = "MA 213",
+        building = "Questrom",
+        meetingPoint = "Ground floor tables by the cafe",
+        startsAt = now.minus(Duration.ofMinutes(15)),
+        endsAt = now.plus(Duration.ofMinutes(75)),
+        capacity = 5,
+        hostUid = you.uid,
+        hostName = you.name,
+        members = listOf(you, sampleMember("Maya"), sampleMember("Alex")),
+        mode = PodMode.TALK,
+    )
+}
 
 fun samplePods(clock: Clock): List<Pod> {
     val now = clock.instant()

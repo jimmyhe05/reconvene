@@ -7,13 +7,13 @@
     <string name="discover_title">Pods</string>
     <string name="discover_loading">Loading pods</string>
     <string name="discover_empty_title">Nothing scheduled right now</string>
-    <string name="discover_empty_body">Start one and others can join.</string>
+    <string name="discover_empty_body">A pod is a short, in-person study session on campus. Start one and others can join.</string>
     <string name="discover_error_title">Couldn\'t load pods</string>
     <string name="discover_error_body">Check your connection and try again.</string>
     <string name="action_retry">Try again</string>
     <string name="discover_refresh">Refresh pods</string>
     <string name="discover_signed_out_title">Sign in to find pods</string>
-    <string name="discover_signed_out_body">Pods are only for BU students. Sign in with your BU Google account to see and join them.</string>
+    <string name="discover_signed_out_body">A pod is a short, in-person study session on campus. They\'re only for BU students, so sign in with your BU Google account to see and join them.</string>
     <string name="action_sign_in">Sign in</string>
     <string name="discover_search">Search pods</string>
     <string name="discover_search_placeholder">Topic, course or building</string>
@@ -98,6 +98,7 @@
     <string name="nearby_locating">Finding you</string>
     <string name="nearby_denied">Location isn\'t allowed, so pods stay in time order. You can allow it in Settings.</string>
     <string name="nearby_unavailable">Couldn\'t find your location. Check that location is on, then try again.</string>
+    <string name="nearby_far">You\'re too far from campus for walking times, so pods stay in time order.</string>
     <string name="nearby_approximate">Your location is only approximate, so walking times may be off. Turn on Precise location in Settings for better ones.</string>
     <string name="pod_hosted_by_going">Hosted by %1$s, %2$d going</string>
     <string name="pod_join">Join</string>
@@ -142,7 +143,7 @@
     <string name="groups_signed_out_title">Sign in to see your groups</string>
     <string name="groups_signed_out_body">Groups are only for BU students. Sign in with your BU Google account to see your groups and invites.</string>
     <string name="groups_empty_title">No groups yet</string>
-    <string name="groups_empty_body">After a pod, the host can tap Keep this group. You get a group chat and a shared plan for the rest of the semester.</string>
+    <string name="groups_empty_body">While a pod is on, its host can tap Keep this group. You get a group chat and a shared plan for the rest of the semester.</string>
     <string name="groups_error_title">Couldn\'t load groups</string>
     <string name="groups_invites">Invites</string>
     <string name="groups_yours">Your groups</string>
@@ -157,6 +158,7 @@
     <string name="groups_next_when">%1$s, %2$s</string>
     <string name="groups_next_line">%1$s · %2$s</string>
     <string name="groups_needs_answer">Needs your answer</string>
+    <string name="groups_asked_to_host">%1$s asked you to be the host</string>
     <string name="groups_new_private_message">New private message</string>
     <string name="groups_new_messages">New messages</string>
     <string name="groups_next_none">No next session yet. Anyone in the group can propose one.</string>
@@ -173,6 +175,12 @@
     <string name="groups_host">Host</string>
     <string name="groups_private_note">Groups are private to their members and become read-only on %1$s.</string>
 
+    <string name="pod_member_options">More options for %1$s</string>
+    <string name="pod_detail_blocked">Blocked</string>
+    <string name="pod_blocked">Blocked. Their pods won\'t show on Discover.</string>
+    <string name="pod_report">Report pod</string>
+    <string name="pod_report_title">Report this pod?</string>
+    <string name="pod_reported">Thanks. The pod was reported, and its host won\'t know who reported it.</string>
     <string name="group_reported">Thanks. The message was reported, and its author won\'t know who reported it.</string>
     <string name="group_blocked">Blocked. You won\'t see their messages.</string>
     <string name="group_proposed">Proposed. Your group can vote now.</string>
@@ -216,7 +224,7 @@
     <string name="group_reason_unsafe_meetup">Unsafe meetup</string>
     <string name="group_reason_other">Something else</string>
     <string name="group_block_title">Block %1$s?</string>
-    <string name="group_block_body">You won\'t see their messages anymore, and any private chat between you is deleted. They won\'t be told.</string>
+    <string name="group_block_body">You won\'t see their messages, or pods they host unless you\'re already going. Any private chat between you is deleted. They won\'t be told.</string>
     <string name="group_block_confirm">Block</string>
     <string name="group_tab_chat">Chat</string>
     <string name="group_tab_plan">Plan</string>
@@ -250,6 +258,10 @@
     <string name="chat_error_ended">You can\'t start another chat with this person in this group.</string>
     <string name="chat_error_waiting">Wait for a reply before writing again.</string>
     <plurals name="group_members_count">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <plurals name="group_members_count_invited">
         <item quantity="one">%d person, counting invites</item>
         <item quantity="other">%d people, counting invites</item>
     </plurals>
@@ -407,6 +419,26 @@
     <string name="profile_sign_in_unavailable">Sign-in isn\'t set up in this build.</string>
     <string name="profile_signing_in">Signing in</string>
     <string name="profile_sign_out">Sign out</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_title">Delete your account?</string>
+    <string name="delete_account_pods">Pods you\'re hosting are canceled, and you leave the others.</string>
+    <string name="delete_account_groups">Groups you host go to another member, or close if you\'re the only one.</string>
+    <string name="delete_account_messages">Your messages, private chats and block list are deleted. This can\'t be undone.</string>
+    <string name="delete_account_reports">Reports are kept, so we can still look into them.</string>
+    <string name="delete_account_confirm_hint">Next, choose your BU account again to confirm it\'s you.</string>
+    <string name="delete_account_working">Deleting your account</string>
+    <string name="delete_account_keep_open">Keep the app open until this finishes.</string>
+    <string name="delete_account_unfinished">Your account is only partly deleted. Tap Delete account to finish.</string>
+    <string name="delete_account_different">That\'s a different account. Choose the one you\'re signed in with.</string>
+    <string name="delete_account_failed">Your account isn\'t deleted yet. Check your connection and try again.</string>
+    <string name="reviewer_sign_in">Google Play reviewer sign-in</string>
+    <string name="reviewer_explained">Only for Google\'s app reviewers. It opens a separate area with sample people. Students sign in with their BU email.</string>
+    <string name="reviewer_email">Email</string>
+    <string name="reviewer_password">Password</string>
+    <string name="reviewer_error">Couldn\'t sign in as a reviewer. Check the email, password and connection.</string>
+    <string name="delete_review_hint">That\'s what students see. In this review account everything goes, reports too, but the sign-in stays for the next review.</string>
+    <string name="delete_review_done">The review data was deleted. This sign-in still works.</string>
+    <string name="delete_account_done">Your account was deleted.</string>
     <string name="profile_error_not_bu">That isn\'t a BU account. Sign in with your full @bu.edu email.</string>
     <string name="profile_error_no_bu_account">No BU account on this device yet. Add it with your full BU email (name@bu.edu), then try again.</string>
     <string name="profile_next_up">Next up</string>
@@ -462,14 +494,29 @@
     <string name="profile_why_verified">Everyone you meet signed in with a verified BU email.</string>
     <string name="blocked_title">Blocked people</string>
     <string name="blocked_empty">You haven\'t blocked anyone.</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_url" translatable="false">https://www.jimmyhe05.com/reconvene/privacy/</string>
+    <string name="opens_in_browser">Opens in browser</string>
+    <string name="no_browser">No browser is installed to open this page.</string>
+    <string name="terms_title">Terms and rules</string>
+    <string name="terms_intro">Reconvene is for BU students who want to study together. To use it, you agree to this:</string>
+    <string name="terms_respect">Be respectful. No harassment, threats, hate or sexual content.</string>
+    <string name="terms_no_spam">No spam, ads or anything illegal. Don\'t share other people\'s private information.</string>
+    <string name="terms_academic">Follow BU\'s academic conduct rules. Don\'t ask for or share exam answers.</string>
+    <string name="terms_honest">Use your own account, and only post pods you plan to be at.</string>
+    <string name="terms_yours">You\'re responsible for what you write. It stays yours, and you let us store it and show it to the people it\'s for.</string>
+    <string name="terms_removal">We may remove content or accounts that break these rules. If you see a pod or message that does, report it.</string>
+    <string name="terms_as_is">Reconvene is a student project, not run by BU. It comes as is and may change or stop. We don\'t check who you meet, so look after yourself when you do.</string>
+    <string name="terms_more">More</string>
+    <string name="terms_agree">I agree</string>
     <string name="safety_title">Meeting safely</string>
     <string name="safety_intro">Everyone here signed in with a verified BU email. Still, you\'re meeting people you may not know yet.</string>
     <string name="safety_public">Meet in a public campus spot, like a library floor or a study lounge. Never at someone\'s home.</string>
     <string name="safety_share">Tell a friend which pod you\'re going to and when you\'ll be back.</string>
     <string name="safety_name_only">Others see only your name. Share your number or socials only if you want to.</string>
     <string name="safety_leave">You can leave any pod or group at any time, no explanation needed.</string>
-    <string name="safety_report">If someone makes you uncomfortable in a group chat, report the message and block them. They aren\'t told who reported them.</string>
-    <string name="profile_blocked_body">They aren\'t told you blocked them. Unblock someone to see their messages again.</string>
+    <string name="safety_report">If a pod looks wrong, report it from its page. If someone makes you uncomfortable, block them from a pod or group chat, and report the message. They aren\'t told who reported them.</string>
+    <string name="profile_blocked_body">They aren\'t told you blocked them. Unblock someone to see their pods and messages again.</string>
     <string name="profile_unblock">Unblock</string>
     <string name="profile_unblock_name">Unblock %1$s</string>
     <string name="profile_unblock_failed">Couldn\'t unblock. Try again.</string>

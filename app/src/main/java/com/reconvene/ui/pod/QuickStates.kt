@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -105,22 +108,25 @@ private fun HostNoteDialog(note: String, canSave: Boolean, onSave: (String) -> U
     var draft by rememberSaveable { mutableStateOf(note) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.imePadding(),
         title = { Text(stringResource(R.string.pod_note_dialog_title)) },
         text = {
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { draft = it.toSingleLine().take(HOST_NOTE_MAX) },
-                label = { Text(stringResource(R.string.pod_note_field)) },
-                supportingText = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.pod_note_hint), Modifier.weight(1f))
-                        Text(stringResource(R.string.create_counter, draft.length, HOST_NOTE_MAX))
-                    }
-                },
-                maxLines = 3,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.toSingleLine().take(HOST_NOTE_MAX) },
+                    label = { Text(stringResource(R.string.pod_note_field)) },
+                    supportingText = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.pod_note_hint), Modifier.weight(1f))
+                            Text(stringResource(R.string.create_counter, draft.length, HOST_NOTE_MAX))
+                        }
+                    },
+                    maxLines = 3,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         },
         confirmButton = {
             TextButton(onClick = { onSave(draft) }, enabled = canSave) {

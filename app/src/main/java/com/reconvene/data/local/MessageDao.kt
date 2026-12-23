@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import com.reconvene.data.model.MessageStatus
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -25,6 +26,10 @@ interface MessageDao {
     // is the server's.
     @Query("SELECT groupId, authorUid, MAX(sentAt) AS sentAt FROM messages WHERE status = 'SENT' GROUP BY groupId, authorUid")
     fun observeNewestByAuthor(): Flow<List<NewestByAuthor>>
+
+    // Drops messages the server no longer has. Ones still sending or that failed were never there.
+    @Query("DELETE FROM messages WHERE groupId = :groupId AND status = 'SENT' AND sentAt >= :since AND id NOT IN (:keep)")
+    suspend fun deleteSentOutside(groupId: String, since: Instant, keep: List<String>)
 
     @Query("DELETE FROM messages WHERE groupId = :groupId")
     suspend fun deleteForGroup(groupId: String)

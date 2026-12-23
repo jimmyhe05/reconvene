@@ -86,11 +86,16 @@ fun MessageMenu(authorName: String, onReport: () -> Unit, onBlock: () -> Unit, o
 }
 
 @Composable
-fun ReportDialog(authorName: String, onReport: (ReportReason) -> Unit, onDismiss: () -> Unit) {
+fun ReportDialog(
+    authorName: String,
+    onReport: (ReportReason) -> Unit,
+    onDismiss: () -> Unit,
+    title: String = stringResource(R.string.group_report_title),
+) {
     var reason by rememberSaveable { mutableStateOf<ReportReason?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.group_report_title)) },
+        title = { Text(title) },
         text = {
             // Scrolls so every reason stays reachable at large font sizes.
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {

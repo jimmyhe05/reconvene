@@ -7,12 +7,24 @@ import com.reconvene.data.location.buildingLocations
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.remote.FakeGroupRemoteDataSource
+import com.reconvene.data.repository.OfflineFirstGroupRepository
+import com.reconvene.testing.FakeGroupDao
+import com.reconvene.testing.FakeMessageDao
+import com.reconvene.testing.GroupTestPodDao
 import com.reconvene.testing.MainDispatcherRule
 import com.reconvene.testing.TERRIER
 import com.reconvene.testing.TestAuthRepository
 import com.reconvene.testing.TestPodRepository
 import com.reconvene.testing.testPod
 import com.reconvene.ui.pod.PodMessage
+import java.io.IOException
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
@@ -21,13 +33,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
-import java.time.Clock
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 class DiscoverViewModelTest {
 
@@ -39,6 +44,10 @@ class DiscoverViewModelTest {
     private val clock = Clock.fixed(now, zone)
     private val repository = TestPodRepository()
     private val auth = TestAuthRepository()
+    private val messageDao = FakeMessageDao()
+    private val groups = OfflineFirstGroupRepository(
+        FakeGroupDao(messageDao), messageDao, GroupTestPodDao(), FakeGroupRemoteDataSource(clock, delayMillis = 0), clock,
+    )
 
     private fun minutesFromNow(minutes: Long) = now.plus(Duration.ofMinutes(minutes))
 
@@ -55,7 +64,7 @@ class DiscoverViewModelTest {
         }
         val ticks = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
         repository.cache(listOf(testPod(startsAt = minutesFromNow(3))))
-        val viewModel = DiscoverViewModel(repository, auth, moving, ticks = ticks)
+        val viewModel = DiscoverViewModel(repository, auth, groups, moving, ticks = ticks)
         assertEquals(now, viewModel.content().now)
 
         current = minutesFromNow(5)
@@ -65,8 +74,23 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun aBlockedHostsPodsHideUntilUnblockedExceptOneYoureGoingTo() = runTest {
+        val theirs = testPod(id = "theirs", startsAt = minutesFromNow(30))
+        val joined = testPod(id = "joined", startsAt = minutesFromNow(40)).withMember(PodMember(TERRIER.uid, "Terrier"))
+        repository.cache(listOf(theirs, joined))
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
+        fun ids() = viewModel.content().sections.flatMap { it.pods }.map { it.id }
+
+        groups.block(TERRIER.uid, PodMember(theirs.hostUid, theirs.hostName))
+        assertEquals(listOf("joined"), ids())
+
+        groups.unblock(TERRIER.uid, theirs.hostUid)
+        assertEquals(listOf("theirs", "joined"), ids())
+    }
+
+    @Test
     fun startsInLoadingUntilRefreshFinishes() {
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
 
         assertEquals(DiscoverUiState.Loading, viewModel.uiState.value)
     }
@@ -74,7 +98,7 @@ class DiscoverViewModelTest {
     @Test
     fun showsCachedPodsWhileRefreshingAndAfterItFails() = runTest {
         repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
         assertTrue(viewModel.uiState.value is DiscoverUiState.Content)
 
         repository.failRefresh()
@@ -84,7 +108,7 @@ class DiscoverViewModelTest {
     @Test
     fun aFailedRefreshMarksCachedPodsOutOfDateUntilARetryWorks() = runTest {
         repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
         assertEquals(false, viewModel.content().outOfDate)
 
         repository.failRefresh()
@@ -99,7 +123,7 @@ class DiscoverViewModelTest {
 
     @Test
     fun groupsPodsIntoSectionsInStartOrder() = runTest {
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
 
         repository.finishRefresh(
             listOf(
@@ -134,7 +158,7 @@ class DiscoverViewModelTest {
                 testPod(id = "chem", startsAt = minutesFromNow(60)).copy(title = "Organic chemistry"),
             )
         )
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
 
         viewModel.updateFilter { PodFilter(query = "algorithms") }
         assertEquals(listOf("algo"), viewModel.listedIds())
@@ -151,7 +175,7 @@ class DiscoverViewModelTest {
     @Test
     fun eachFilterChangeBuildsOnTheCurrentFilter() = runTest {
         repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
 
         viewModel.updateFilter { it.copy(query = "mugar") }
         viewModel.updateFilter { it.copy(today = true) }
@@ -168,7 +192,7 @@ class DiscoverViewModelTest {
                 testPod(id = "other", startsAt = minutesFromNow(60)),
             )
         )
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
 
         viewModel.updateFilter { PodFilter(mine = true) }
 
@@ -179,16 +203,16 @@ class DiscoverViewModelTest {
     fun filterComesBackFromSavedStateAfterProcessDeath() = runTest {
         repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
         val savedState = SavedStateHandle()
-        DiscoverViewModel(repository, auth, clock, savedState).updateFilter { PodFilter(query = "mugar", today = true) }
+        DiscoverViewModel(repository, auth, groups, clock, savedState).updateFilter { PodFilter(query = "mugar", today = true) }
 
-        val restored = DiscoverViewModel(repository, auth, clock, savedState)
+        val restored = DiscoverViewModel(repository, auth, groups, clock, savedState)
 
         assertEquals(PodFilter(query = "mugar", today = true), (restored.uiState.value as DiscoverUiState.Content).filter)
     }
 
     @Test
     fun showsEmptyWhenOnlyEndedOrCanceledPods() = runTest {
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
 
         repository.finishRefresh(
             listOf(
@@ -204,7 +228,7 @@ class DiscoverViewModelTest {
     @Test
     fun pullingToRefreshShowsRefreshingUntilTheNewPodsArrive() = runTest {
         repository.cache(listOf(testPod(id = "first", startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
         repository.finishRefresh(listOf(testPod(id = "first", startsAt = minutesFromNow(30))))
         assertEquals(false, viewModel.isRefreshing.value)
 
@@ -222,7 +246,7 @@ class DiscoverViewModelTest {
     @Test
     fun aFailedPullStopsRefreshingAndMarksThePodsOutOfDate() = runTest {
         repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
         repository.finishRefresh(listOf(testPod(startsAt = minutesFromNow(30))))
 
         viewModel.refresh()
@@ -236,7 +260,7 @@ class DiscoverViewModelTest {
     @Test
     fun theFirstLoadIsNotShownAsAPull() = runTest {
         repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
 
         assertEquals(false, viewModel.isRefreshing.value)
     }
@@ -245,7 +269,7 @@ class DiscoverViewModelTest {
     @Test
     fun pullingDuringTheFirstLoadSpinsUntilThePullFinishes() = runTest {
         repository.cache(listOf(testPod(startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
 
         viewModel.refresh()
         assertEquals(true, viewModel.isRefreshing.value)
@@ -255,9 +279,31 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun comingBackAfterAMinuteLoadsNewPodsWithoutPulling() = runTest {
+        var time = now
+        val moving = object : Clock() {
+            override fun instant() = time
+            override fun getZone(): ZoneId = this@DiscoverViewModelTest.zone
+            override fun withZone(zone: ZoneId) = this
+        }
+        val viewModel = DiscoverViewModel(repository, auth, groups, moving)
+        repository.finishRefresh(emptyList())
+        assertEquals(DiscoverUiState.Empty, viewModel.uiState.value)
+        repository.finishRefresh(listOf(testPod(startsAt = minutesFromNow(30))))
+
+        time = now.plusSeconds(59)
+        viewModel.shown()
+        assertEquals(DiscoverUiState.Empty, viewModel.uiState.value)
+
+        time = now.plusSeconds(60)
+        viewModel.shown()
+        assertEquals(1, viewModel.content().podCount)
+    }
+
+    @Test
     fun showsErrorWhenRefreshFailsWithNothingCachedAndRecoversOnRetry() = runTest {
         repository.failRefresh()
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
         assertEquals(DiscoverUiState.Error, viewModel.uiState.value)
 
         viewModel.retry()
@@ -270,7 +316,7 @@ class DiscoverViewModelTest {
     @Test
     fun signedOutUserIsAskedToSignInAndPodsLoadAfterSigningIn() = runTest {
         auth.currentUser.value = null
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
         assertEquals(DiscoverUiState.SignedOut, viewModel.uiState.value)
 
         auth.currentUser.value = TERRIER
@@ -283,7 +329,7 @@ class DiscoverViewModelTest {
     @Test
     fun joinMarksThePodBusyUntilTheServerAnswers() = runTest {
         repository.cache(listOf(testPod(id = "a1", startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
         val answer = CompletableDeferred<Unit>()
         repository.joinAnswer = answer
 
@@ -299,7 +345,7 @@ class DiscoverViewModelTest {
     @Test
     fun leavingOffersUndoWhichJoinsTheSamePodOnce() = runTest {
         repository.cache(listOf(testPod(id = "a1", startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
 
         viewModel.leave("a1")
         assertEquals(PodMessage.LEFT, viewModel.message.value)
@@ -312,7 +358,7 @@ class DiscoverViewModelTest {
     @Test
     fun refusedOrFailedJoinShowsAMessageOnce() = runTest {
         repository.cache(listOf(testPod(id = "a1", startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
 
         repository.joinError = PodActionException(PodActionProblem.FULL)
         viewModel.join("a1")
@@ -327,7 +373,7 @@ class DiscoverViewModelTest {
 
     @Test
     fun canceledPodLeavesTheListWithAConfirmation() = runTest {
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
         repository.finishRefresh(listOf(testPod(id = "a1", startsAt = minutesFromNow(30))))
 
         viewModel.cancel("a1")
@@ -339,7 +385,7 @@ class DiscoverViewModelTest {
     @Test
     fun failedCancelKeepsThePodAndSaysWhy() = runTest {
         repository.cache(listOf(testPod(id = "a1", startsAt = minutesFromNow(30))))
-        val viewModel = DiscoverViewModel(repository, auth, clock)
+        val viewModel = DiscoverViewModel(repository, auth, groups, clock)
         repository.cancelError = IOException("Network unavailable")
 
         viewModel.cancel("a1")
@@ -357,7 +403,7 @@ class DiscoverViewModelTest {
                 testPod(id = "dorm", startsAt = minutesFromNow(30)).copy(building = "My dorm lounge"),
             )
         )
-        return DiscoverViewModel(repository, auth, clock, locationRepository = location)
+        return DiscoverViewModel(repository, auth, groups, clock, locationRepository = location)
     }
 
     private fun DiscoverViewModel.content() = uiState.value as DiscoverUiState.Content
@@ -398,6 +444,17 @@ class DiscoverViewModelTest {
 
         assertEquals(Nearby.OFF, viewModel.content().nearby)
         assertEquals(PodMessage.LOCATION_UNAVAILABLE, viewModel.message.value)
+    }
+
+    @Test
+    fun tooFarToWalkKeepsTimeOrderAndSaysWhy() = runTest {
+        val viewModel = nearbyViewModel(FixedLocation(GeoPoint(37.4220, -122.0841)))
+
+        viewModel.findNearby(precise = false)
+
+        assertEquals(Nearby.OFF, viewModel.content().nearby)
+        assertEquals(listOf("questrom", "dorm", "gsu"), viewModel.content().order())
+        assertEquals(PodMessage.LOCATION_FAR, viewModel.message.value)
     }
 
     @Test

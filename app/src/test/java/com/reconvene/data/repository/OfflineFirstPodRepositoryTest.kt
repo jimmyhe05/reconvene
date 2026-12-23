@@ -8,13 +8,19 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.PodReport
 import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
 import com.reconvene.data.remote.FakePodRemoteDataSource
 import com.reconvene.data.remote.PodRemoteDataSource
 import com.reconvene.testing.TEST_HOST
 import com.reconvene.testing.testPod
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -25,10 +31,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneOffset
 
 class OfflineFirstPodRepositoryTest {
 
@@ -121,6 +123,18 @@ class OfflineFirstPodRepositoryTest {
         repository.refresh()
 
         assertEquals(listOf("remote", "mine"), repository.observePods().first().map { it.id })
+    }
+
+    @Test
+    fun aReportSendsTheStoredPodAndWhoReportedIt() = runTest {
+        val pod = testPod(id = "a1", startsAt = noon)
+        val remote = TestPodRemoteDataSource { listOf(pod) }
+        val repository = repository(remote)
+        repository.refresh()
+
+        repository.reportPod("a1", "ana", ReportReason.UNSAFE_MEETUP)
+
+        assertEquals(listOf(PodReport(pod, "ana", ReportReason.UNSAFE_MEETUP)), remote.reports)
     }
 
     @Test
@@ -397,6 +411,12 @@ private class TestPodRemoteDataSource(private val fetch: () -> List<Pod>) : PodR
         timers += timer
         return pod.withTimer(timer)
     }
+
+    val reports = mutableListOf<PodReport>()
+
+    override suspend fun reportPod(report: PodReport) {
+        reports += report
+    }
 }
 
 private class FakePodDao : PodDao {
@@ -411,5 +431,9 @@ private class FakePodDao : PodDao {
 
     override suspend fun upsertAll(pods: List<PodEntity>) {
         rows.update { current -> current + pods.associateBy { it.id } }
+    }
+
+    override suspend fun deleteAll() {
+        rows.value = emptyMap()
     }
 }

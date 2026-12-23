@@ -6,7 +6,12 @@ import com.reconvene.data.model.MessageReport
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.SessionProposal
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+
+// The latest messages in a chat. From completeSince on, the server has no others, so a stored one that
+// isn't here was deleted with its author's account. Null when offline, when nothing can be ruled out.
+data class MessageSnapshot(val messages: List<GroupMessage>, val completeSince: Instant?)
 
 interface GroupRemoteDataSource {
     // Live lists, emitted again on every change until the collector stops. observeGroups covers
@@ -14,7 +19,7 @@ interface GroupRemoteDataSource {
     fun observeGroups(uid: String): Flow<List<Group>>
 
     // A message the server doesn't have yet comes back as SENDING.
-    fun observeMessages(groupId: String): Flow<List<GroupMessage>>
+    fun observeMessages(groupId: String): Flow<MessageSnapshot>
 
     // Just the newest message, or null for an empty chat, so the Groups tab can tell what's new
     // without loading every chat.

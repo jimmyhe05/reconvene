@@ -2,13 +2,13 @@ package com.reconvene.ui
 
 import android.content.Context
 import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.ComposeAccessibilityValidator
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityValidator
 import com.reconvene.R
 import com.reconvene.data.auth.LOCAL_USER
 import com.reconvene.data.auth.SignedInUser
@@ -46,16 +47,16 @@ import com.reconvene.ui.profile.MeetingSafelyScreen
 import com.reconvene.ui.profile.ProfileContent
 import com.reconvene.ui.profile.ProfileUiState
 import com.reconvene.ui.profile.SemesterRecord
+import com.reconvene.ui.terms.TermsScreen
 import com.reconvene.ui.theme.ReconveneTheme
-import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityValidator
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
 
 // Google's accessibility checks (labels, touch targets, contrast) on every screen, in light and dark.
 // A check that finds a problem fails the test and names the node.
@@ -197,4 +198,7 @@ class AccessibilityAuditTest {
 
     @Test
     fun meetingSafely() = audit { MeetingSafelyScreen(onBack = {}) }
+
+    @Test
+    fun terms() = audit { TermsScreen(onBack = {}) }
 }
