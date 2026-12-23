@@ -143,11 +143,63 @@ describe('blocking', () => {
     await assertFails(block('ana', 'ben', { blockedAt: serverTimestamp() }));
   });
 
+  test('works on someone they share no group with, as from a pod', async () => {
+    await assertSucceeds(block('dan', 'ben'));
+  });
+
   test('only the user reads their list, so the blocked person is never told', async () => {
     await seed('users/ana/blocked/ben', { name: 'Ben', blockedAt: Timestamp.now() });
     await assertSucceeds(getDocs(collection(as('ana'), 'users/ana/blocked')));
     await assertFails(getDocs(collection(as('ben'), 'users/ana/blocked')));
     await assertFails(getDoc(doc(as('ben'), 'users/ana/blocked/ben')));
     await assertFails(deleteDoc(doc(as('ben'), 'users/ana/blocked/ben')));
+  });
+});
+
+describe('reporting a pod', () => {
+  const pod = {
+    title: 'Buy my answers', course: null, building: 'CDS', meetingPoint: 'Level 3', hostUid: 'ben', hostName: 'Ben',
+    startsAt: Timestamp.fromMillis(Date.now() + 3600_000), endsAt: Timestamp.fromMillis(Date.now() + 7200_000),
+    capacity: 4, members: { ben: 'Ben' }, mode: 'QUIET', canceled: false, groupId: null,
+  };
+  // What the app writes when uid reports it (PodReport.toNewFirestoreReport).
+  const podReport = (uid, overrides = {}) => ({
+    podId: 'p1', reporterUid: uid, targetUid: 'ben', title: 'Buy my answers', course: null, building: 'CDS',
+    meetingPoint: 'Level 3', hostNote: null, reason: 'SPAM', createdAt: serverTimestamp(), ...overrides,
+  });
+  const send = (uid, data, id = `pod_p1_${uid}`) => setDoc(doc(as(uid), `reports/${id}`), data);
+
+  beforeEach(() => seed('pods/p1', pod));
+
+  test('any BU user but the host reports it, once', async () => {
+    await assertSucceeds(send('dan', podReport('dan')));
+    await assertFails(send('dan', podReport('dan', { reason: 'OTHER' })));
+    await assertFails(send('ben', podReport('ben')));
+    const outsider = env.authenticatedContext('eve', { email: 'eve@gmail.com', email_verified: true }).firestore();
+    await assertFails(setDoc(doc(outsider, 'reports/pod_p1_eve'), podReport('eve')));
+  });
+
+  test('the copy must be what the pod says, note included', async () => {
+    for (const lie of [{ title: 'Worse' }, { course: 'CS 1' }, { building: 'X' }, { meetingPoint: 'X' }, { hostNote: 'Worse' }, { targetUid: 'ana' }]) {
+      await assertFails(send('dan', podReport('dan', lie)));
+    }
+    await seed('pods/p1', { ...pod, hostNote: 'Cash only' });
+    await assertFails(send('dan', podReport('dan')));
+    await assertSucceeds(send('dan', podReport('dan', { hostNote: 'Cash only' })));
+  });
+
+  test('refuses a made-up pod, reason, time, id or extra field', async () => {
+    await assertFails(send('dan', podReport('dan', { podId: 'nope' }), 'pod_nope_dan'));
+    await assertFails(send('dan', podReport('dan', { reason: 'BORING' })));
+    await assertFails(send('dan', podReport('dan', { createdAt: Timestamp.now() })));
+    await assertFails(send('dan', podReport('dan', { reporterUid: 'ana' })));
+    await assertFails(send('dan', podReport('dan'), 'p1_dan'));
+    await assertFails(send('dan', podReport('dan', { extra: 1 })));
+  });
+
+  test('only the reporter reads it', async () => {
+    await assertSucceeds(send('dan', podReport('dan')));
+    await assertSucceeds(getDoc(doc(as('dan'), 'reports/pod_p1_dan')));
+    await assertFails(getDoc(doc(as('ben'), 'reports/pod_p1_dan')));
   });
 });
