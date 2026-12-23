@@ -199,3 +199,6 @@ enum class PodActionProblem { FULL, CLOSED, NOT_FOUND, HOST_CANNOT_LEAVE, NOT_HO
 // latest is the pod as the server has it, when the server is what said no.
 class PodActionException(val problem: PodActionProblem, val latest: Pod? = null) :
     Exception("Pod action refused: $problem")
+
+// Someone's report of a pod. The pod is copied into it as it was, since its host can change the note.
+data class PodReport(val pod: Pod, val reporterUid: String, val reason: ReportReason)

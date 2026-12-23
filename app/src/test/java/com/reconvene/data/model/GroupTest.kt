@@ -124,6 +124,18 @@ class GroupTest {
     }
 
     @Test
+    fun onlyTheAskedMemberIsAskedAndOnlyWhileTheGroupIsOpen() {
+        val offered = group.withHandoverOffered(ben)
+
+        assertTrue(offered.asksToHost(ben.uid, now))
+        assertFalse(offered.asksToHost(ana.uid, now))
+        assertFalse(offered.asksToHost(TEST_HOST.uid, now))
+        assertFalse(group.asksToHost(ben.uid, now))
+        assertFalse(offered.asksToHost(ben.uid, group.archivesAt))
+        assertFalse(offered.copy(disbanded = true).asksToHost(ben.uid, now))
+    }
+
+    @Test
     fun handoverGoesToAMemberAndTheOldHostLeavesWhenItsAccepted() {
         assertEquals(GroupProblem.NOT_HOST, group.handoverProblem(ana.uid, ben.uid, now))
         assertEquals(GroupProblem.NOT_MEMBER, group.handoverProblem(TEST_HOST.uid, cal.uid, now))
@@ -221,5 +233,31 @@ class GroupTest {
         assertEquals(listOf(TEST_HOST, ana), pod.members)
         assertEquals(group.members.size, pod.capacity)
         assertEquals(group.name, pod.title)
+    }
+
+    @Test
+    fun deletingAnAccountHandsAHostsGroupToAnotherMember() {
+        val left = group.copy(hostHandover = ben).withProposal(proposal().withVote(TEST_HOST, canCome = true)).withoutAccount(TEST_HOST.uid)
+
+        assertEquals(ana.uid, left.hostUid)
+        assertEquals(listOf(ana, ben), left.members)
+        assertNull(left.hostHandover)
+        assertEquals(emptyList<PodMember>(), left.proposal?.yes)
+        assertFalse(left.disbanded)
+    }
+
+    @Test
+    fun deletingAnAccountDisbandsAGroupWithNoOtherMember() {
+        val left = group.copy(members = listOf(TEST_HOST)).withoutAccount(TEST_HOST.uid)
+
+        assertTrue(left.disbanded)
+        assertEquals(DELETED_UID, left.hostUid)
+        assertEquals(listOf(cal), left.invited)
+    }
+
+    @Test
+    fun deletingAnAccountLeavesTheHostAloneForMembersAndInvitedPeople() {
+        assertEquals(group.copy(members = listOf(TEST_HOST, ben)), group.withoutAccount(ana.uid))
+        assertEquals(group.copy(invited = emptyList()), group.withoutAccount(cal.uid))
     }
 }

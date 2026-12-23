@@ -33,11 +33,18 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
 import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TimerKind
+import com.reconvene.data.remote.FakeChatRemoteDataSource
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
+import com.reconvene.data.repository.OfflineFirstChatRepository
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.PodRepository
 import com.reconvene.ui.theme.ReconveneTheme
+import java.time.Clock
+import java.time.Duration
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -48,10 +55,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Clock
-import java.time.Duration
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 @RunWith(AndroidJUnit4::class)
 class PodDetailScreenTest {
@@ -72,6 +75,10 @@ class PodDetailScreenTest {
         remote = FakeGroupRemoteDataSource(clock, delayMillis = 0),
         clock = clock,
     )
+
+    private val chatRepository = FakeGroupRemoteDataSource(clock, delayMillis = 0).let { groups ->
+        OfflineFirstChatRepository(database.chatDao(), database.groupDao(), FakeChatRemoteDataSource(groups, clock), groups, clock)
+    }
 
     @After
     fun closeDatabase() = database.close()
@@ -100,7 +107,7 @@ class PodDetailScreenTest {
     private fun showDetail(pod: Pod) {
         // Keeping a group reads the pod from Room.
         runBlocking { database.podDao().upsertAll(listOf(pod.toEntity())) }
-        val viewModel = PodDetailViewModel(pod.id, MemoryPodRepository(pod, clock), groupRepository, UnavailableAuthRepository, clock)
+        val viewModel = PodDetailViewModel(pod.id, MemoryPodRepository(pod, clock), groupRepository, chatRepository, UnavailableAuthRepository, clock)
         composeRule.setContent {
             ReconveneTheme {
                 PodDetailScreen(onBack = {}, viewModel = viewModel)
@@ -316,6 +323,41 @@ class PodDetailScreenTest {
     }
 
     @Test
+    fun someoneElsesPodCanBeReportedWithAReason() {
+        showDetail(pod(host = maya))
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_report)).performScrollTo().performClick()
+        composeRule.onNodeWithText(context.getString(R.string.group_reason_spam)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.group_report_confirm)).performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(context.getString(R.string.pod_reported)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun someoneGoingCanBeBlockedFromTheirRow() {
+        showDetail(running)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.pod_member_options, "You")).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.pod_member_options, maya.name)).performScrollTo().performClick()
+        composeRule.onNodeWithText(context.getString(R.string.group_block_name, maya.name)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.group_block_confirm)).performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(context.getString(R.string.pod_blocked)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription(context.getString(R.string.pod_member_options, maya.name)).assertDoesNotExist()
+    }
+
+    @Test
+    fun yourOwnPodHasNoReportButton() {
+        showDetail(running)
+
+        composeRule.onNodeWithText(context.getString(R.string.pod_report)).assertDoesNotExist()
+    }
+
+    @Test
     fun aGroupNeedsANameOfAtLeastThreeCharacters() {
         showDetail(running)
 
@@ -329,6 +371,8 @@ class PodDetailScreenTest {
 
 // Applies join, leave and cancel straight away, the way the server would accept them.
 private class MemoryPodRepository(pod: Pod, private val clock: Clock) : PodRepository {
+    override suspend fun reportPod(podId: String, reporterUid: String, reason: ReportReason) = Unit
+
     private val pods = MutableStateFlow(listOf(pod))
 
     override fun observePods(): Flow<List<Pod>> = pods

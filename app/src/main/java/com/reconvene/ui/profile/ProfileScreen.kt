@@ -1,10 +1,12 @@
 package com.reconvene.ui.profile
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +34,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -67,9 +71,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reconvene.R
@@ -89,12 +96,18 @@ fun ProfileScreen(
     onOpenPod: (podId: String) -> Unit,
     onOpenBlocked: () -> Unit,
     onOpenSafety: () -> Unit,
+    onOpenTerms: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
+    LifecycleStartEffect(viewModel) {
+        viewModel.shown()
+        onStopOrDispose {}
+    }
     // Turning reminders on asks for permission to notify (Android 13 and up). The choice is saved only
     // if the app can notify; otherwise Profile says where to turn notifications on.
     // The minutes waiting on the answer, kept as a number so it survives rotation.
@@ -132,6 +145,20 @@ fun ProfileScreen(
             onOpenPod = onOpenPod,
             onOpenBlocked = onOpenBlocked,
             onOpenSafety = onOpenSafety,
+            onOpenTerms = onOpenTerms,
+            onOpenPrivacy = {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, privacyPolicyUrl.toUri()))
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(context, R.string.no_browser, Toast.LENGTH_LONG).show()
+                }
+            },
+            onReviewerSignIn = viewModel::signInAsReviewer,
+            onDeleteAccount = {
+                scope.launch {
+                    viewModel.deleteAccount { requestBuGoogleIdToken(context, viewModel.googleWebClientId) }
+                }
+            },
             onAppearanceChange = viewModel::setAppearance,
             onReminderChange = onReminderChange,
             onOpenNotificationSettings = {
@@ -147,6 +174,10 @@ class ProfileActions(
     val onOpenPod: (podId: String) -> Unit = {},
     val onOpenBlocked: () -> Unit = {},
     val onOpenSafety: () -> Unit = {},
+    val onOpenTerms: () -> Unit = {},
+    val onOpenPrivacy: () -> Unit = {},
+    val onDeleteAccount: () -> Unit = {},
+    val onReviewerSignIn: (email: String, password: String) -> Unit = { _, _ -> },
     val onAppearanceChange: (Appearance) -> Unit = {},
     val onReminderChange: (ReminderLead) -> Unit = {},
     val onOpenNotificationSettings: () -> Unit = {},
@@ -178,7 +209,7 @@ fun ProfileContent(
         if (user != null) {
             SignedIn(user, uiState, remindersBlocked, onSignOut, actions)
         } else {
-            SignedOut(uiState, onSignIn)
+            SignedOut(uiState, onSignIn, actions.onOpenTerms, actions.onOpenPrivacy, actions.onReviewerSignIn)
         }
     }
 }
@@ -231,6 +262,12 @@ private fun SignedIn(
         onClick = actions.onOpenBlocked,
     )
     SettingRow(label = stringResource(R.string.safety_title), value = null, onClick = actions.onOpenSafety)
+    SettingRow(label = stringResource(R.string.terms_title), value = null, onClick = actions.onOpenTerms)
+    SettingRow(
+        label = stringResource(R.string.privacy_policy),
+        value = stringResource(R.string.opens_in_browser),
+        onClick = actions.onOpenPrivacy,
+    )
     OutlinedButton(
         onClick = onSignOut,
         shape = MaterialTheme.shapes.small,
@@ -241,6 +278,7 @@ private fun SignedIn(
     ) {
         Text(stringResource(R.string.profile_sign_out))
     }
+    DeleteAccount(uiState.deletion, user.isReviewer, actions.onDeleteAccount)
     if (choosingAppearance) {
         ChoiceDialog(
             title = stringResource(R.string.profile_appearance),
@@ -262,6 +300,84 @@ private fun SignedIn(
                 choosingReminder = false
             },
             onDismiss = { choosingReminder = false },
+        )
+    }
+}
+
+// The button, what went wrong last time, and the dialog that says what goes before it's tapped.
+@Composable
+private fun DeleteAccount(deletion: Deletion, isReviewer: Boolean, onDelete: () -> Unit) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    val problem = when (deletion) {
+        Deletion.UNFINISHED -> R.string.delete_account_unfinished
+        Deletion.DIFFERENT_ACCOUNT -> R.string.delete_account_different
+        Deletion.FAILED -> R.string.delete_account_failed
+        Deletion.NONE, Deletion.DELETING, Deletion.DONE, Deletion.REVIEW_CLEARED -> null
+    }
+    if (problem != null) {
+        Text(
+            text = stringResource(problem),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier
+                .padding(top = 16.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    TextButton(
+        onClick = { confirming = true },
+        enabled = deletion != Deletion.DELETING,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .heightIn(min = 48.dp),
+    ) {
+        Text(stringResource(R.string.delete_account))
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.delete_account_title)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(stringResource(R.string.delete_account_pods))
+                    Text(stringResource(R.string.delete_account_groups))
+                    Text(stringResource(R.string.delete_account_messages))
+                    Text(stringResource(R.string.delete_account_reports))
+                    Text(stringResource(if (isReviewer) R.string.delete_review_hint else R.string.delete_account_confirm_hint))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirming = false
+                        onDelete()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(stringResource(R.string.delete_account))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+    if (deletion == Deletion.DELETING) {
+        // Can't be dismissed: once it starts, stopping partway would leave an account that can't be used.
+        AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            title = { Text(stringResource(R.string.delete_account_working)) },
+            text = {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.delete_account_keep_open))
+                }
+            },
         )
     }
 }
@@ -447,6 +563,7 @@ private fun ReminderDialog(current: ReminderLead, onChoose: (ReminderLead) -> Un
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.imePadding(),
         title = { Text(stringResource(R.string.profile_reminders)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -549,7 +666,27 @@ private fun initials(user: SignedInUser): String {
 }
 
 @Composable
-private fun SignedOut(uiState: ProfileUiState, onSignIn: () -> Unit) {
+private fun SignedOut(
+    uiState: ProfileUiState,
+    onSignIn: () -> Unit,
+    onOpenTerms: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onReviewerSignIn: (email: String, password: String) -> Unit,
+) {
+    val farewell = when (uiState.deletion) {
+        Deletion.DONE -> R.string.delete_account_done
+        Deletion.REVIEW_CLEARED -> R.string.delete_review_done
+        else -> null
+    }
+    if (farewell != null) {
+        Text(
+            text = stringResource(farewell),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier
+                .padding(bottom = 16.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
     Text(stringResource(R.string.profile_sign_in_intro), style = MaterialTheme.typography.titleMedium)
     if (!uiState.isAvailable) {
         Text(
@@ -588,6 +725,7 @@ private fun SignedOut(uiState: ProfileUiState, onSignIn: () -> Unit) {
     val error = when (uiState.error) {
         SignInError.NOT_BU_ACCOUNT -> stringResource(R.string.profile_error_not_bu)
         SignInError.NO_BU_ACCOUNT -> stringResource(R.string.profile_error_no_bu_account)
+        SignInError.REVIEWER_REFUSED -> stringResource(R.string.reviewer_error)
         SignInError.FAILED -> stringResource(R.string.profile_error_failed)
         null -> null
     }
@@ -605,4 +743,76 @@ private fun SignedOut(uiState: ProfileUiState, onSignIn: () -> Unit) {
     NumberedLine(1, R.string.profile_why_verified)
     NumberedLine(2, R.string.safety_public)
     NumberedLine(3, R.string.safety_name_only)
+    SettingRow(label = stringResource(R.string.terms_title), value = null, onClick = onOpenTerms)
+    SettingRow(
+        label = stringResource(R.string.privacy_policy),
+        value = stringResource(R.string.opens_in_browser),
+        onClick = onOpenPrivacy,
+    )
+    ReviewerSignIn(enabled = !uiState.isSigningIn, onSignIn = onReviewerSignIn)
+}
+
+// For Google Play's reviewers, who can't have a BU account. Last on the page and quiet, so students
+// don't take it for theirs. The password isn't kept across rotation, so it's never saved anywhere.
+@Composable
+private fun ReviewerSignIn(enabled: Boolean, onSignIn: (email: String, password: String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextButton(
+        onClick = { open = true },
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+        modifier = Modifier
+            .padding(top = 24.dp)
+            .heightIn(min = 48.dp),
+    ) {
+        Text(stringResource(R.string.reviewer_sign_in))
+    }
+    if (!open) return
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val canSignIn = email.isNotBlank() && password.isNotEmpty()
+    val submit = {
+        if (canSignIn) {
+            open = false
+            onSignIn(email, password)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { open = false },
+        // Large text makes this tall, so it shrinks and scrolls rather than going under the keyboard.
+        modifier = Modifier.imePadding(),
+        title = { Text(stringResource(R.string.reviewer_sign_in)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.reviewer_explained))
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { text -> email = text },
+                    label = { Text(stringResource(R.string.reviewer_email)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { text -> password = text },
+                    label = { Text(stringResource(R.string.reviewer_password)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = submit, enabled = canSignIn) { Text(stringResource(R.string.action_sign_in)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { open = false }) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }

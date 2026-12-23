@@ -69,8 +69,11 @@ class OfflineFirstGroupRepository(
 
     // Upserts only, so the user's failed messages, which the server never got, stay until retried.
     override suspend fun syncMessages(groupId: String) {
-        remote.observeMessages(groupId).collect { messages ->
-            messageDao.upsertAll(messages.map { message -> message.toEntity() })
+        remote.observeMessages(groupId).collect { snapshot ->
+            messageDao.upsertAll(snapshot.messages.map { message -> message.toEntity() })
+            // Older messages than the server sends go too. The phone can't tell whether one of those was
+            // deleted with its author's account.
+            if (snapshot.fromServer) messageDao.deleteSentExcept(groupId, snapshot.messages.map { message -> message.id })
         }
     }
 
@@ -218,7 +221,7 @@ class OfflineFirstGroupRepository(
 
     override suspend fun report(groupId: String, messageId: String, reporterUid: String, reason: ReportReason) {
         val message = messageDao.getById(messageId) ?: throw GroupActionException(GroupProblem.NOT_FOUND)
-        remote.report(MessageReport(groupId, messageId, reporterUid, message.authorUid, reason))
+        remote.report(MessageReport(groupId, messageId, reporterUid, message.authorUid, message.text, reason))
     }
 
     override suspend fun block(uid: String, blocked: PodMember) = remote.block(uid, blocked)

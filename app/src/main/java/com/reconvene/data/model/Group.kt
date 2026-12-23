@@ -9,6 +9,10 @@ const val GROUP_NAME_MIN = 3
 const val GROUP_NAME_MAX = 40
 const val MESSAGE_MAX = 500
 
+// What stands in for someone who deleted their account. firebase/firestore.rules checks both.
+const val DELETED_UID = "deleted"
+const val DELETED_NAME = "Deleted user"
+
 // The host can schedule a proposed session once this many people say they can come.
 const val SCHEDULE_YES_MIN = 2
 
@@ -69,6 +73,9 @@ data class Group(
         toUid == hostUid || !isMember(toUid) -> GroupProblem.NOT_MEMBER
         else -> null
     }
+
+    // The host asked this member to take over and is waiting for their answer.
+    fun asksToHost(uid: String, now: Instant): Boolean = hostHandover?.uid == uid && !disbanded && now < archivesAt
 
     // The host takes the offer back, or the member it was made to says no.
     fun withdrawHandoverProblem(uid: String, now: Instant): GroupProblem? = changeProblem(now) ?: when {
@@ -140,6 +147,19 @@ data class Group(
         val to = hostHandover ?: return this
         val oldHostUid = hostUid
         return copy(hostUid = to.uid, hostHandover = null).withoutMember(oldHostUid).hostFirst()
+    }
+
+    // For someone deleting their account: out of the group whatever state it's in. A group they host goes
+    // to another member, or is disbanded when there's nobody else.
+    fun withoutAccount(uid: String): Group {
+        val left = withoutMember(uid).copy(invited = invited.filterNot { person -> person.uid == uid })
+        if (uid != hostUid) return left
+        val newHost = left.members.firstOrNull()
+        return if (newHost == null) {
+            left.copy(hostUid = DELETED_UID, hostHandover = null, disbanded = true)
+        } else {
+            left.copy(hostUid = newHost.uid, hostHandover = null)
+        }
     }
 
     fun withProposal(proposal: SessionProposal): Group = copy(proposal = proposal)
@@ -244,6 +264,8 @@ data class MessageReport(
     val messageId: String,
     val reporterUid: String,
     val targetUid: String,
+    // Kept with the report, since the message goes if its author deletes their account.
+    val text: String,
     val reason: ReportReason,
 )
 

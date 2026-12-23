@@ -75,6 +75,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reconvene.R
@@ -112,6 +113,10 @@ fun DiscoverScreen(
         } else {
             viewModel.locationDenied()
         }
+    }
+    LifecycleStartEffect(viewModel) {
+        viewModel.shown()
+        onStopOrDispose {}
     }
     // Coming back from Settings with location, or Precise location, now allowed.
     LifecycleResumeEffect(Unit) {

@@ -12,16 +12,16 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
 import com.reconvene.data.model.SessionProposal
 import com.reconvene.data.model.semesterAt
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import java.time.Clock
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
 
 // Sample groups kept in memory, for builds without Firebase. It checks every change with the
 // same rules as the server would, so the screens can show refusals too. Nothing survives a restart.
@@ -41,13 +41,19 @@ class FakeGroupRemoteDataSource(
     override fun observeGroups(uid: String): Flow<List<Group>> =
         groups.map { all -> all.values.filter { group -> group.isMember(uid) || group.isInvited(uid) } }
 
-    override fun observeMessages(groupId: String): Flow<List<GroupMessage>> =
+    override fun observeMessages(groupId: String): Flow<MessageSnapshot> =
+        chat(groupId).map { messages -> MessageSnapshot(messages, fromServer = true) }
+
+    private fun chat(groupId: String): Flow<List<GroupMessage>> =
         messages.map { all -> all.filter { message -> message.groupId == groupId }.sortedBy { message -> message.sentAt } }
 
     override fun observeLatestMessage(groupId: String): Flow<GroupMessage?> =
-        observeMessages(groupId).map { chat -> chat.lastOrNull() }.distinctUntilChanged()
+        chat(groupId).map { chat -> chat.lastOrNull() }.distinctUntilChanged()
 
     override fun observeBlocked(uid: String): Flow<List<PodMember>> = blocked.map { byBlocker -> byBlocker[uid].orEmpty() }
+
+    // What deleting an account does to the chats, for tests.
+    fun deleteMessagesFrom(uid: String) = messages.update { all -> all.filterNot { message -> message.authorUid == uid } }
 
     override suspend fun fetchGroup(groupId: String): Group? = groups.value[groupId]
 
@@ -180,7 +186,7 @@ fun sampleGroups(clock: Clock): List<Group> {
     )
 }
 
-private fun sampleMessages(clock: Clock): List<GroupMessage> {
+internal fun sampleMessages(clock: Clock): List<GroupMessage> {
     val now = clock.instant()
     fun hoursAgo(hours: Double): Instant = now.minus(Duration.ofMinutes((hours * 60).toLong()))
     fun message(id: String, group: String, author: PodMember, text: String, hours: Double) =

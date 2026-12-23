@@ -7,8 +7,9 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.ReportReason
 import com.reconvene.data.remote.FakeChatRemoteDataSource
 import com.reconvene.data.remote.FakeGroupRemoteDataSource
-import com.reconvene.data.remote.GroupRemoteDataSource
 import com.reconvene.data.remote.FakePodRemoteDataSource
+import com.reconvene.data.remote.GroupRemoteDataSource
+import com.reconvene.data.remote.MessageSnapshot
 import com.reconvene.data.repository.OfflineFirstChatRepository
 import com.reconvene.data.repository.OfflineFirstGroupRepository
 import com.reconvene.data.repository.OfflineFirstPodRepository
@@ -19,6 +20,12 @@ import com.reconvene.testing.GroupTestPodDao
 import com.reconvene.testing.MainDispatcherRule
 import com.reconvene.testing.TestAuthRepository
 import com.reconvene.ui.create.CreatePodForm
+import java.io.IOException
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -34,12 +41,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
-import java.time.Clock
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GroupViewModelTest {
@@ -366,7 +367,7 @@ private class ControlledRemote(private val inner: GroupRemoteDataSource) : Group
     var failSends = false
     var failMessageSync = false
 
-    override fun observeMessages(groupId: String): Flow<List<GroupMessage>> = flow {
+    override fun observeMessages(groupId: String): Flow<MessageSnapshot> = flow {
         if (failMessageSync) throw IOException("No connection")
         inner.observeMessages(groupId).collect { emit(it) }
     }

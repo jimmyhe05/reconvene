@@ -48,14 +48,18 @@ Sign-in is then turned off and you create and join pods as a local "You"; nothin
 Rebuild. `AppContainer` uses Firestore and Firebase Auth when `firebase.projectId` is set, and sample pods
 with sign-in turned off otherwise. Never commit `google-services.json` or these values.
 
-## 3. Deploy the security rules
+## 3. Deploy the security rules and the index
 
-The rules live in `firestore.rules` next to this file. Either paste them into Firestore → Rules in the
-console and publish, or use the Firebase CLI from this folder:
+The rules live in `firestore.rules` next to this file, and `firestore.indexes.json` holds the one index the
+app needs: deleting an account finds a user's messages across every chat with it. Use the Firebase CLI from
+this folder:
 
 ```bash
-firebase deploy --only firestore:rules --project your-project-id
+firebase deploy --only firestore --project your-project-id
 ```
+
+Publish both before releasing a build that needs them. Without them, deleting an account and reporting a
+group message or a pod fail, and the app says to try again.
 
 Only verified @bu.edu users can read pods. A user can create a pod they host, and add or remove only
 themselves as a member: joining stops at capacity and 10 minutes before the end (at the start, for a
@@ -72,7 +76,8 @@ the semester ends. Nobody can delete a group.
 
 A group's chat is readable by its members only, also after it's disbanded or archived; invited users see
 it once they accept. A member sends a message as themselves, under their name in the group, while the group
-is open. The server stamps its time. Nobody can change or delete a message.
+is open. The server stamps its time. Nobody can change a message, or delete one except by deleting their
+account.
 
 Any member can propose the next session, within a new pod's limits; it replaces the last proposal and its
 votes, and the proposer counts as coming. Each member votes only for themselves, and leaving or handing
@@ -83,7 +88,17 @@ everyone who said yes) and clears the proposal. The pod is public in Discover li
 A member can report another member's message in their group, once per message, with one of the reasons
 in `ReportReason`. Only the reporter can read their report, so the person reported never learns who it
 was. Nobody can change or delete a report; we read them in the Firebase console (Firestore → `reports`).
+Any user but its host can report a pod the same way, once. The report copies the pod's title, course, place
+and host note, and the rules check the copy against the pod, so a report can't claim words that weren't there.
 Each user's block list is theirs alone to read and change, and nobody can block themselves.
+
+Deleting an account runs from the app, so the project needs no paid server code. The app first writes
+`deletions/{uid}`, which can't be undone. From then on the rules refuse that user anything new, and let them
+do what nobody else can, only to their own data: delete all their messages, leave any group in any state
+(a host's group goes to another member, or is disbanded if there's none), take their name off pods they
+hosted (canceling ones that haven't ended), and end their private chats. The sign-in is deleted last. If it
+stops partway, Profile offers to finish it. What stays: reports with the text that was reported, the marker, and
+random ids that no longer lead to an account.
 
 Test the rules on the Firestore emulator before publishing a change. The tests are in `rules-test/` and
 need Node, plus Java 21 or newer for the emulator (Android Studio's bundled JDK works):
@@ -96,6 +111,53 @@ JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" npm test
 
 `npm install` brings the Firebase CLI with it, and the tests run against a local emulator with a demo
 project, so nothing touches the real database.
+
+## The Google Play review account
+
+Google's reviewers need to use the whole app, but can't have a BU account. They get one sign-in that works in
+a separate area, `review/sandbox`, with made-up people. The rules keep it out of everything students see, and
+students out of it. Set it up after publishing the rules above, before sending the app to review:
+
+1. Firebase console → Security → Authentication → Sign-in method → Email/Password → Enable, Save. Leave
+   email link off.
+2. Authentication → Users → Add user. Use an address that isn't @bu.edu and a long password used nowhere
+   else. Keep the password out of this repository.
+3. Copy the new user's UID. In Firestore, add a document with that UID as its id to a collection named
+   `reviewers`. Any field will do, such as `note`.
+4. In the Play Console, under App content → App access, give the email and password, and say: "Open Profile,
+   scroll down and tap Google Play reviewer sign-in. After signing in, read the terms and tap I agree."
+
+With Email/Password on, anyone can make themselves a password account. It gets them nothing: the rules want a
+verified @bu.edu email or a document in `reviewers`, and only the console can write that. Don't turn off
+sign-up in the Authentication settings to stop it, because that also stops new students.
+
+Each reviewer sign-in replaces the area with fresh samples. Delete account empties it and signs out, but
+keeps the sign-in for the next review. To end its access, delete its document in `reviewers`.
+
+## The privacy policy and account deletion pages
+
+Google Play asks for both as public web pages. They're in [`site/`](../site), and online on Jimmy's personal site:
+
+- <https://www.jimmyhe05.com/reconvene/privacy/>
+- <https://www.jimmyhe05.com/reconvene/delete-account/>
+
+The app links to the first one from Profile (`privacy_policy_url` in `strings.xml`). If the pages move, change that
+and ship an update, and keep the old address working for people who haven't updated.
+
+To change a page:
+
+1. Edit it in `site/`, and update the date at the top of the policy. Check that the contact address is still one
+   you read: the pages promise to delete an account within 30 days of an email.
+2. Copy the contents of `site/` into `public/reconvene/` in the personal site's repository and push to `main`.
+   Vercel publishes it in about a minute.
+3. Open both addresses signed out, and enter them in the Play Console if they changed.
+
+If someone emails to delete their account, check that the message comes from the BU address on it. In the
+Firebase console, find their UID under Authentication, then do by hand what `FirestoreAccountRemoteDataSource`
+does: end their private chats and delete the messages, delete their group messages, take them out of groups and
+pods (canceling pods they host that haven't ended), and delete `users/{uid}/blocked`. Delete the sign-in last.
+
+When the app starts storing or sharing something new, update `site/privacy/index.html` in the same change.
 
 ## Demo pods
 
@@ -119,19 +181,21 @@ key file. Only run it against our own project.
 
 | Action | What happens |
 |---|---|
-| Open Discover / Try again | `refresh()` asks the server (not Firestore's cache) for pods that haven't ended, and upserts them into Room. Offline, it fails and Room keeps the cached pods. |
+| Open Discover / Try again / come back to it after a minute | `refresh()` asks the server (not Firestore's cache) for pods that haven't ended, and upserts them into Room. Offline, it fails and Room keeps the cached pods. |
 | Signed out | Discover asks the user to sign in and doesn't refresh, because the rules wouldn't let it read. |
 | Create a pod | Saved to Room first, then handed to Firestore. Firestore keeps the write on the device and sends it when the network is back, even after a restart. |
 | Cancel a pod | The host confirms, then a transaction sets `canceled` to true on the server copy. Like joining, it needs the network. Canceled pods drop out of Discover for everyone on their next refresh. |
 | Join or leave | A Firestore transaction reads the server's copy, checks capacity and the join cutoff, and adds or removes the user's own entry in `members`. Room changes only after the server agrees. Needs the network: offline, the card shows an error and nothing changes. |
 | Groups tab open | A live listener on groups whose `access` holds the user's uid keeps Room in step. A group the user leaves or declines drops out of the results and out of Room. Offline, the listener answers from Firestore's own cache. |
 | Keep, answer an invite, leave, hand over, disband, propose, vote | A transaction reads the server's copy (for keeping, the pod too), checks it with the rules in `Group.kt`, and writes only the fields that change. Needs the network. |
-| Group screen open | A live listener on the group's latest 300 messages, ordered by the server's time, upserts them into Room. One the server doesn't have yet shows as sending, at the phone's estimate of the time. |
+| Group screen open | A live listener on the group's latest 300 messages, ordered by the server's time, upserts them into Room, and drops stored ones the server no longer has. One the server doesn't have yet shows as sending, at the phone's estimate of the time. |
 | Send a message | Saved to Room as sending, then written to Firestore with its own id. A plain write, not a transaction, so it queues offline and lands when the network is back, even after a restart. Refused by the rules (for example after leaving), it shows as failed and can be retried; a retry of one the server already has counts as sent. |
 | Schedule | One transaction reads the group, checks it with `scheduleProblem` in `Group.kt`, makes the pod with the proposal's id, and clears the proposal. The pod is saved to Room too, so it shows in Discover at once. Needs the network. |
-| Report | A transaction checks whether this user already reported the message and writes the report if not. Needs the network. |
-| Block or unblock | A plain write to the user's own list, applied on the phone at once and sent when the network is back. A live listener on the list hides blocked people's messages and fills the Blocked list on Profile. |
-| Open Profile | Asks the server for every pod the user is in, ended ones too (`members.<uid>` has a name), and upserts them into Room, so the semester record is right on a new phone. Offline, Profile counts what Room has. |
+| Report | A transaction checks whether this user already reported the message or pod and writes the report if not. Needs the network. |
+| Block or unblock | A plain write to the user's own list, applied on the phone at once and sent when the network is back. A live listener on the list hides blocked people's messages and the pods they host, and fills the Blocked list on Profile. |
+| Open Profile, or come back to it after a minute | Asks the server for every pod the user is in, ended ones too (`members.<uid>` has a name), and upserts them into Room, so the semester record is right on a new phone. Offline, Profile counts what Room has. |
+| Delete account | After choosing the BU account again, each step waits for the server: private chats, messages, groups, pods, the block list, then the sign-in. Needs the network, and every step can be repeated. |
+| Pod reminder | Checks the pod on the server first (8 seconds at most) and stays quiet if it was canceled. Offline, it goes by what Room has. |
 | Sign out or switch account | Cached groups and chat are deleted from the phone. Pods stay, since every BU student can read them. |
 | Malformed document | Skipped with a log line under the `FirestorePods` tag, so one bad document can't break the list. Pods made before sign-in (with `memberNames` and no `hostUid`) are skipped this way too. |
 
@@ -199,8 +263,13 @@ Collection `reports`, document id = `{messageId}_{reporterUid}`, so one report p
 | `groupId`, `messageId` | string | the reported message, in `groups/{groupId}/messages` |
 | `reporterUid` | string | who reported it; only they can read the report |
 | `targetUid` | string | the message's author, never the reporter |
+| `text` | string | the message's text, kept in case its author deletes their account; missing in reports from version 1.0 |
 | `reason` | string | `HARASSMENT`, `SPAM`, `ACADEMIC_DISHONESTY`, `UNSAFE_MEETUP` or `OTHER` |
 | `createdAt` | timestamp | set by the server |
+
+A report of a private message has `chatId` in place of `groupId`. A report of a pod has the id
+`pod_{podId}_{reporterUid}` and, in place of `groupId`, `messageId` and `text`, has `podId` and the pod's `title`,
+`course`, `building`, `meetingPoint` and `hostNote` as they were; `targetUid` is the host.
 
 Subcollection `users/{uid}/blocked`, document id = the blocked person's uid.
 
@@ -208,3 +277,9 @@ Subcollection `users/{uid}/blocked`, document id = the blocked person's uid.
 |---|---|---|
 | `name` | string | their name when blocked, 1 to 40 characters, for the list on Profile |
 | `blockedAt` | timestamp | set by the server |
+
+Collection `deletions`, document id = uid. Marks an account that is being or was deleted.
+
+| Field | Type | Notes |
+|---|---|---|
+| `startedAt` | timestamp | set by the server |

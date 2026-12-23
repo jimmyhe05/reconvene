@@ -19,4 +19,7 @@ interface PodDao {
 
     @Upsert
     suspend fun upsertAll(pods: List<PodEntity>)
+
+    @Query("DELETE FROM pods")
+    suspend fun deleteAll()
 }

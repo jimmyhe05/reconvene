@@ -16,21 +16,24 @@ import com.reconvene.testing.FakeGroupDao
 import com.reconvene.testing.FakeMessageDao
 import com.reconvene.testing.GroupTestPodDao
 import com.reconvene.testing.testPod
+import java.io.IOException
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
-import java.time.Clock
-import java.time.Duration
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OfflineFirstGroupRepositoryTest {
@@ -201,6 +204,42 @@ class OfflineFirstGroupRepositoryTest {
     }
 
     @Test
+    fun messagesOfADeletedAccountLeaveThePhoneButFailedOnesStay() = runTest {
+        syncGroups()
+        backgroundScope.launch { repository.syncMessages("g3") }
+        runCurrent()
+        remote.failSends = true
+        repository.sendMessage("g3", you, "Never arrived")
+        assertTrue(repository.observeMessages("g3").first().any { message -> message.authorUid == noah.uid })
+
+        remote.inner.deleteMessagesFrom(noah.uid)
+        runCurrent()
+
+        val left = repository.observeMessages("g3").first()
+        assertTrue(left.none { message -> message.authorUid == noah.uid })
+        assertTrue(left.any { message -> message.text == "Never arrived" })
+    }
+
+    // In a long chat the server only sends the newest messages, so an old one may belong to a deleted account.
+    @Test
+    fun anOldStoredMessageTheServerDidntSendGoesOnceOnline() = runTest {
+        syncGroups()
+        messageDao.upsertAll(listOf(messageFrom(noah, "g3", "old").copy(sentAt = Instant.EPOCH.plusSeconds(60)).toEntity()))
+        suspend fun isStored() = repository.observeMessages("g3").first().any { message -> message.id == "old" }
+        remote.offline = true
+        val offline = backgroundScope.launch { repository.syncMessages("g3") }
+        runCurrent()
+        assertTrue(isStored())
+
+        offline.cancel()
+        remote.offline = false
+        backgroundScope.launch { repository.syncMessages("g3") }
+        runCurrent()
+
+        assertFalse(isStored())
+    }
+
+    @Test
     fun aFailedMessageStaysAndCanBeRetried() = runTest {
         syncGroups()
         remote.failSends = true
@@ -245,7 +284,12 @@ class OfflineFirstGroupRepositoryTest {
 }
 
 // Lets a test make sending fail, the way a refused or broken write would.
-private class FlakyRemote(private val inner: GroupRemoteDataSource) : GroupRemoteDataSource by inner {
+private class FlakyRemote(val inner: FakeGroupRemoteDataSource) : GroupRemoteDataSource by inner {
+    var offline = false
+
+    override fun observeMessages(groupId: String) =
+        inner.observeMessages(groupId).map { snapshot -> snapshot.copy(fromServer = !offline) }
+
     var failSends = false
 
     override suspend fun sendMessage(message: GroupMessage) {

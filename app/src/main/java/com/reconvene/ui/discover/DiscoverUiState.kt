@@ -46,6 +46,9 @@ sealed interface SectionHeading {
     data class Day(val date: LocalDate) : SectionHeading
 }
 
+// Pods hosted by someone the viewer blocked, except one they're already going to, so they can still leave it.
+internal fun Pod.isHiddenFrom(viewerUid: String, blocked: Set<String>): Boolean = hostUid in blocked && !hasMember(viewerUid)
+
 private val listedTimings = setOf(PodTiming.UPCOMING, PodTiming.ONGOING)
 internal val soonWindow: Duration = Duration.ofHours(2)
 

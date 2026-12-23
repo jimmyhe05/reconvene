@@ -38,6 +38,12 @@ class FakeMessageDao : MessageDao {
             .map { (key, messages) -> NewestByAuthor(key.first, key.second, messages.maxOf { message -> message.sentAt }) }
     }
 
+    override suspend fun deleteSentExcept(groupId: String, keep: List<String>) {
+        rows.update { all ->
+            all.filterValues { it.groupId != groupId || it.status != MessageStatus.SENT || it.id in keep }
+        }
+    }
+
     override suspend fun deleteForGroup(groupId: String) {
         rows.update { all -> all.filterValues { it.groupId != groupId } }
     }
@@ -104,5 +110,9 @@ class GroupTestPodDao : PodDao {
 
     override suspend fun upsertAll(pods: List<PodEntity>) {
         rows.update { current -> current + pods.associateBy { it.id } }
+    }
+
+    override suspend fun deleteAll() {
+        rows.value = emptyMap()
     }
 }

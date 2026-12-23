@@ -1,5 +1,6 @@
 package com.reconvene.ui.pod
 
+import com.reconvene.data.model.DELETED_UID
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodTiming
 import com.reconvene.data.model.QuickState
@@ -25,6 +26,8 @@ sealed interface PodDetailUiState {
         val walkMinutes: Int? = null,
         // Set when a group scheduled this pod. name is null when the viewer isn't in that group.
         val fromGroup: FromGroup? = null,
+        // Everyone the viewer blocked.
+        val blocked: Set<String> = emptySet(),
     ) : PodDetailUiState {
         // Only for someone going, while the pod is still ahead or running.
         val canAddToCalendar: Boolean
@@ -46,6 +49,13 @@ sealed interface PodDetailUiState {
         // Only the host starts and stops it.
         val canRunTimer: Boolean
             get() = viewerUid != null && pod.timerProblem(viewerUid, now) == null
+
+        // Anyone else going who isn't blocked yet and still has an account.
+        fun canBlock(uid: String): Boolean = viewerUid != null && uid != viewerUid && uid != DELETED_UID && uid !in blocked
+
+        // Anyone signed in but the host.
+        val canReport: Boolean
+            get() = viewerUid != null && viewerUid != pod.hostUid
 
         private val isStillOn: Boolean
             get() = pod.timing(now).let { it == PodTiming.UPCOMING || it == PodTiming.ONGOING }

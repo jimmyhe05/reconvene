@@ -170,12 +170,13 @@ class FirestoreGroupMappingTest {
 
     @Test
     fun reportIsOnePerPersonPerMessageWithTheServersTime() {
-        val report = MessageReport("pod-1", "m1", reporterUid = "ana", targetUid = "ben", reason = ReportReason.SPAM)
+        val report = MessageReport("pod-1", "m1", reporterUid = "ana", targetUid = "ben", text = "Hi", reason = ReportReason.SPAM)
         val data = report.toNewFirestoreReport()
 
         assertEquals("m1_ana", report.documentId)
         assertEquals("SPAM", data[ReportFields.REASON])
         assertEquals("ben", data[ReportFields.TARGET_UID])
+        assertEquals("Hi", data[ReportFields.TEXT])
         assertTrue(data[ReportFields.CREATED_AT] is FieldValue)
     }
 

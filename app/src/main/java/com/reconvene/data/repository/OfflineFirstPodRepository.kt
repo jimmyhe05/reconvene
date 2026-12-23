@@ -7,14 +7,16 @@ import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.PodReport
 import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import com.reconvene.data.model.ReportReason
 import com.reconvene.data.model.TIMER_MINUTES_MAX
 import com.reconvene.data.model.TimerKind
 import com.reconvene.data.remote.PodRemoteDataSource
+import java.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.time.Clock
 
 class OfflineFirstPodRepository(
     private val podDao: PodDao,
@@ -107,6 +109,9 @@ class OfflineFirstPodRepository(
         save { remote.setTimer(pod, uid, null) }
     }
 
+    override suspend fun reportPod(podId: String, reporterUid: String, reason: ReportReason) =
+        remote.reportPod(PodReport(cachedPod(podId), reporterUid, reason))
+
     private suspend fun cachedPod(podId: String): Pod =
         podDao.getById(podId)?.toPod() ?: throw PodActionException(PodActionProblem.NOT_FOUND)
 
@@ -119,4 +124,6 @@ class OfflineFirstPodRepository(
         }
         podDao.upsertAll(listOf(saved.toEntity()))
     }
+
+    override suspend fun clear() = podDao.deleteAll()
 }

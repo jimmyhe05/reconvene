@@ -4,28 +4,28 @@ import android.util.Log
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.Transaction
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodActionException
 import com.reconvene.data.model.PodActionProblem
 import com.reconvene.data.model.PodMember
+import com.reconvene.data.model.PodReport
 import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
+import java.time.Clock
+import java.util.Date
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
-import java.time.Clock
-import java.util.Date
 
 class FirestorePodRemoteDataSource(
-    private val firestore: FirebaseFirestore,
+    private val root: FirestoreRoot,
     private val clock: Clock,
 ) : PodRemoteDataSource {
 
-    private val pods get() = firestore.collection(PODS_COLLECTION)
+    private val pods get() = root.collection(PODS_COLLECTION)
 
     // Source.SERVER fails when offline instead of quietly answering from Firestore's own cache.
     override suspend fun fetchPods(): List<Pod> {
@@ -165,13 +165,24 @@ class FirestorePodRemoteDataSource(
         }
 
     // Transactions need the network; offline this fails instead of queueing.
+    // Copies the server's pod, not the phone's, because the rules compare the copy with it.
+    override suspend fun reportPod(report: PodReport) {
+        val reportDocument = root.collection(REPORTS_COLLECTION).document(report.documentId)
+        changePod(report.pod.id) { transaction, _, latest ->
+            if (!transaction.get(reportDocument).exists()) {
+                transaction.set(reportDocument, report.copy(pod = latest).toNewFirestoreReport())
+            }
+            latest
+        }
+    }
+
     private suspend fun changePod(
         podId: String,
         change: (Transaction, DocumentReference, Pod) -> Pod,
     ): Pod {
         val document = pods.document(podId)
         try {
-            return firestore.runTransaction { transaction ->
+            return root.firestore.runTransaction { transaction ->
                 val latest = transaction.get(document).data?.let { data -> podFromFirestore(podId, data) }
                     ?: throw PodActionException(PodActionProblem.NOT_FOUND)
                 change(transaction, document, latest)

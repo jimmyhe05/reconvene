@@ -50,4 +50,13 @@ class PodRemindersTest {
         assertTrue(remindersFor(listOf(pod), me.uid, ReminderLead.OFF, now).isEmpty())
         assertTrue(remindersFor(listOf(pod), null, ReminderLead(60), now).isEmpty())
     }
+
+    @Test
+    fun aShownReminderIsNotAheadUntilItsTimeMoves() {
+        val pod = testPod(id = "a", startsAt = now.plusSeconds(3600)).withMember(me)
+        val shown = setOf(remindersFor(listOf(pod), me.uid, ReminderLead(15), now).single().key)
+
+        assertTrue(remindersFor(listOf(pod), me.uid, ReminderLead(15), now, shown).isEmpty())
+        assertEquals(1, remindersFor(listOf(pod), me.uid, ReminderLead(10), now, shown).size)
+    }
 }

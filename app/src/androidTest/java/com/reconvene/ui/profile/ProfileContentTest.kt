@@ -3,10 +3,16 @@ package com.reconvene.ui.profile
 import android.content.Context
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -111,6 +117,30 @@ class ProfileContentTest {
         assertEquals(Appearance.DARK, appearance)
     }
 
+    // Google Play wants the policy in the app, and people should be able to read it before they sign in.
+    @Test
+    fun thePrivacyPolicyOpensSignedInOrOut() {
+        var opened = 0
+        var user by mutableStateOf<SignedInUser?>(null)
+        composeRule.setContent {
+            ReconveneTheme {
+                ProfileContent(
+                    uiState = ProfileUiState(isAvailable = true, user = user),
+                    onSignIn = {},
+                    onSignOut = {},
+                    actions = ProfileActions(onOpenPrivacy = { opened++ }),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.privacy_policy)).performScrollTo().performClick()
+        assertEquals(1, opened)
+
+        user = terrier
+        composeRule.onNodeWithText(string(R.string.privacy_policy)).performScrollTo().performClick()
+        assertEquals(2, opened)
+    }
+
     @Test
     fun remindersShowTheirLeadAndAskWhenChanged() {
         var chosen: ReminderLead? = null
@@ -200,5 +230,52 @@ class ProfileContentTest {
         restoration.emulateSavedInstanceStateRestore()
 
         composeRule.onNodeWithText(string(R.string.appearance_dark)).assertIsDisplayed()
+    }
+
+    @Test
+    fun deletingAnAccountSaysWhatGoesBeforeItHappens() {
+        var deletes = 0
+        composeRule.setContent {
+            ReconveneTheme {
+                ProfileContent(
+                    uiState = ProfileUiState(isAvailable = true, user = terrier),
+                    onSignIn = {},
+                    onSignOut = {},
+                    actions = ProfileActions(onDeleteAccount = { deletes++ }),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.delete_account)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.delete_account_messages)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+        assertEquals(0, deletes)
+
+        composeRule.onNodeWithText(string(R.string.delete_account)).performClick()
+        composeRule.onNode(hasText(string(R.string.delete_account)) and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(1, deletes)
+    }
+
+    @Test
+    fun aReviewerSignsInWithEmailAndPassword() {
+        var sent: Pair<String, String>? = null
+        composeRule.setContent {
+            ReconveneTheme {
+                ProfileContent(
+                    uiState = ProfileUiState(isAvailable = true),
+                    onSignIn = {},
+                    onSignOut = {},
+                    actions = ProfileActions(onReviewerSignIn = { email, password -> sent = email to password }),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.reviewer_sign_in)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.action_sign_in)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.reviewer_email)).performTextInput("review@example.com")
+        composeRule.onNodeWithText(string(R.string.reviewer_password)).performTextInput("secret")
+        composeRule.onNodeWithText(string(R.string.action_sign_in)).performClick()
+
+        assertEquals("review@example.com" to "secret", sent)
     }
 }

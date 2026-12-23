@@ -25,15 +25,17 @@ val releaseStoreFile: String? = releaseSetting("storeFile", "RECONVENE_STORE_FIL
 android {
     namespace = "com.reconvene"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
         applicationId = "com.reconvene"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -63,6 +65,19 @@ android {
             // build/outputs/mapping/release/mapping.txt to read its crash traces.
             optimization {
                 enable = true
+            }
+        }
+        // A version anyone can try: the release build on sample pods and groups. It never gets the
+        // Firebase settings, and its own id lets it sit next to the real app. Its texts are in src/demo.
+        create("demo") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".demo"
+            versionNameSuffix = "-demo"
+            // Without a release key, this computer's debug key signs it, so it can still be installed.
+            if (releaseStoreFile == null) signingConfig = signingConfigs.getByName("debug")
+            listOf("PROJECT_ID", "APP_ID", "API_KEY", "WEB_CLIENT_ID").forEach { name ->
+                buildConfigField("String", "FIREBASE_$name", "\"\"")
             }
         }
     }
@@ -95,7 +110,6 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.work.runtime.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)

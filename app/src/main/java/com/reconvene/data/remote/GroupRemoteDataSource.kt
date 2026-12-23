@@ -8,13 +8,17 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.SessionProposal
 import kotlinx.coroutines.flow.Flow
 
+// The latest messages in a chat. fromServer is false while offline, when a stored message that isn't here
+// may still exist.
+data class MessageSnapshot(val messages: List<GroupMessage>, val fromServer: Boolean)
+
 interface GroupRemoteDataSource {
     // Live lists, emitted again on every change until the collector stops. observeGroups covers
     // groups the user is in or invited to, disbanded ones included so the cache can drop them.
     fun observeGroups(uid: String): Flow<List<Group>>
 
     // A message the server doesn't have yet comes back as SENDING.
-    fun observeMessages(groupId: String): Flow<List<GroupMessage>>
+    fun observeMessages(groupId: String): Flow<MessageSnapshot>
 
     // Just the newest message, or null for an empty chat, so the Groups tab can tell what's new
     // without loading every chat.

@@ -47,6 +47,12 @@ fun GeoPoint.metersTo(other: GeoPoint): Double {
 
 fun walkingMinutes(meters: Double): Int = ceil(meters * ROUTE_FACTOR / WALK_METERS_PER_MINUTE).toInt().coerceAtLeast(1)
 
+// Beyond this nobody walks to a pod, so a walking time says nothing: "70,274 min walk" from another state.
+private const val FARTHEST_WALK_MINUTES = 90
+
+fun GeoPoint.isWalkableToCampus(): Boolean =
+    buildingLocations.values.any { building -> walkingMinutes(metersTo(building)) <= FARTHEST_WALK_MINUTES }
+
 // Null when the pod's building isn't one we know the location of.
 fun Pod.walkingMinutesFrom(here: GeoPoint): Int? =
     buildingLocations[building]?.let { walkingMinutes(here.metersTo(it)) }

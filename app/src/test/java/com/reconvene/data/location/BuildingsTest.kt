@@ -2,6 +2,7 @@ package com.reconvene.data.location
 
 import com.reconvene.testing.testPod
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,6 +35,12 @@ class BuildingsTest {
 
         assertEquals(1, atMugar.walkingMinutesFrom(mugar))
         assertNull(elsewhere.walkingMinutesFrom(mugar))
+    }
+
+    @Test
+    fun walkableFromAcrossTheRiverButNotFromAnotherCity() {
+        assertTrue(GeoPoint(42.3736, -71.1097).isWalkableToCampus()) // Cambridge
+        assertFalse(GeoPoint(40.7128, -74.0060).isWalkableToCampus()) // New York
     }
 
     @Test

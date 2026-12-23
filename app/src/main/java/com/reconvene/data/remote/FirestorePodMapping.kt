@@ -1,8 +1,10 @@
 package com.reconvene.data.remote
 
+import com.google.firebase.firestore.FieldValue
 import com.reconvene.data.model.Pod
 import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.PodMode
+import com.reconvene.data.model.PodReport
 import com.reconvene.data.model.PodTimer
 import com.reconvene.data.model.QuickState
 import com.reconvene.data.model.TIMER_MINUTES_MAX
@@ -112,3 +114,25 @@ private fun timerFrom(value: Any?): PodTimer? {
     val startedAt = instantOf(value[TimerFields.STARTED_AT]) ?: return null
     return PodTimer(kind, minutes, startedAt)
 }
+
+// A report of a pod, in the same collection as reports of messages. The other fields are in
+// ReportFields, and the copied ones have the pod's own names.
+object PodReportFields {
+    const val POD_ID = "podId"
+}
+
+// One report per person per pod.
+val PodReport.documentId: String get() = "pod_${pod.id}_$reporterUid"
+
+fun PodReport.toNewFirestoreReport(): Map<String, Any?> = mapOf(
+    PodReportFields.POD_ID to pod.id,
+    ReportFields.REPORTER_UID to reporterUid,
+    ReportFields.TARGET_UID to pod.hostUid,
+    PodFields.TITLE to pod.title,
+    PodFields.COURSE to pod.course,
+    PodFields.BUILDING to pod.building,
+    PodFields.MEETING_POINT to pod.meetingPoint,
+    PodFields.HOST_NOTE to pod.hostNote,
+    ReportFields.REASON to reason.name,
+    ReportFields.CREATED_AT to FieldValue.serverTimestamp(),
+)

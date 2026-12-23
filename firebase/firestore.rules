@@ -52,21 +52,39 @@ rules_version = '2';
 //   read-only) either of them deletes its messages, and no one can read what's left. The chat itself
 //   stays as a marker. expiresAt is there for a TTL policy, which needs a billing account.
 // - A report of a private message keeps its text, since the chat is deleted later.
+//
+// Pod reports (PodReportFields in FirestorePodMapping.kt). Any user but the host reports a pod, once,
+// with a copy of its title, course, place and host note as they are now. Read like any other report.
+//
+// Deleting an account (AccountRepository.kt). The app first writes deletions/{uid}, which can never be
+// removed. From then on that user can't create, join or write anything new, and may do what nobody else
+// can, only to their own data:
+// - delete their own messages anywhere, including in groups they already left,
+// - take themselves out of any group, even a closed one. A host's role goes to another member, or the
+//   group is disbanded when they're the only one,
+// - take their name off pods they hosted, which cancels one that hasn't ended,
+// - end their private chats and take their name off them.
+// Reports are kept, with the text that was reported, so deleting an account can't hide what was reported.
+//
+// Google Play's reviewers can't have a BU account. An account whose uid is listed in reviewers/{uid},
+// which only the Firebase console can write, reads and writes anything under review/sandbox and nothing
+// else. No student can read or write there, so the two never meet (ReviewSandbox.kt).
 service cloud.firestore {
   match /databases/{database}/documents {
 
     match /pods/{podId} {
       allow read: if isBuUser();
-      allow create: if isBuUser() && podId.size() <= 64
+      allow create: if isBuUser() && podId.size() <= 64 && !isDeleting()
         && (isValidNewPod(request.resource.data)
             || (request.resource.data.get('groupId', null) is string
                 && isScheduledPod(podId, request.resource.data)));
-      allow update: if isBuUser() && (isJoin(resource.data, request.resource.data)
+      allow update: if isBuUser() && ((isJoin(resource.data, request.resource.data) && !isDeleting())
                                        || isLeave(resource.data, request.resource.data)
                                        || isCancel(resource.data, request.resource.data)
                                        || isSetQuickState(resource.data, request.resource.data)
                                        || isSetHostNote(resource.data, request.resource.data)
                                        || isSetTimer(resource.data, request.resource.data));
+      allow update: if isBuUser() && isDeleting() && isForgetPod(resource.data, request.resource.data);
       allow delete: if false;
     }
 
@@ -75,9 +93,9 @@ service cloud.firestore {
         && (resource == null
             || request.auth.uid in resource.data.access
             || request.auth.uid == resource.data.keptByUid);
-      allow create: if isBuUser() && isValidNewGroup(groupId, request.resource.data);
+      allow create: if isBuUser() && !isDeleting() && isValidNewGroup(groupId, request.resource.data);
       allow update: if isBuUser() && isOpen(resource.data)
-        && (isAcceptInvite(resource.data, request.resource.data)
+        && ((isAcceptInvite(resource.data, request.resource.data) && !isDeleting())
             || isDeclineInvite(resource.data, request.resource.data)
             || isLeaveGroup(resource.data, request.resource.data)
             || isOfferHandover(resource.data, request.resource.data)
@@ -87,11 +105,12 @@ service cloud.firestore {
             || isPropose(resource.data, request.resource.data)
             || isVote(resource.data, request.resource.data)
             || isSchedule(groupId, resource.data, request.resource.data));
+      allow update: if isBuUser() && isDeleting() && isForgetGroup(resource.data, request.resource.data);
       allow delete: if false;
 
       match /messages/{messageId} {
         allow read: if isBuUser() && request.auth.uid in groupData(groupId).members;
-        allow create: if isBuUser() && messageId.size() <= 64
+        allow create: if isBuUser() && messageId.size() <= 64 && !isDeleting()
           && isValidMessage(groupData(groupId), request.resource.data);
         allow update, delete: if false;
       }
@@ -104,6 +123,8 @@ service cloud.firestore {
       allow create: if isBuUser()
         && (request.resource.data.keys().hasAny(['chatId'])
             ? isValidChatReport(reportId, request.resource.data)
+            : request.resource.data.keys().hasAny(['podId'])
+            ? isValidPodReport(reportId, request.resource.data)
             : isValidReport(reportId, request.resource.data));
       allow update, delete: if false;
     }
@@ -118,21 +139,100 @@ service cloud.firestore {
     match /chats/{chatId} {
       // The app lists a user's chats with array-contains on access.
       allow read: if isBuUser() && request.auth.uid in resource.data.access;
-      allow create: if isBuUser() && isValidNewChat(chatId, request.resource.data);
+      allow create: if isBuUser() && !isDeleting() && isValidNewChat(chatId, request.resource.data);
       allow update: if isBuUser() && request.auth.uid in resource.data.access
         && (isChatStamp(resource.data, request.resource.data)
             || isEndChat(resource.data, request.resource.data));
+      allow update: if isBuUser() && isDeleting() && isForgetChat(resource.data, request.resource.data);
       allow delete: if false;
 
       match /messages/{messageId} {
         allow read: if isBuUser() && request.auth.uid in chatData(chatId).access;
-        allow create: if isBuUser() && messageId.size() <= 64
+        allow create: if isBuUser() && messageId.size() <= 64 && !isDeleting()
           && isValidChatMessage(chatId, request.resource.data);
         // Only once the chat is gone, so neither can take back what they said while it's live.
         allow delete: if isBuUser() && request.auth.uid in chatData(chatId).access
           && !isLiveChat(chatData(chatId));
         allow update: if false;
       }
+    }
+
+    // A deleting user finds and deletes every message they wrote, in groups and private chats, with one
+    // query across all of them. It needs the index in firestore.indexes.json.
+    match /{path=**}/messages/{messageId} {
+      allow read, delete: if isBuUser() && resource.data.authorUid == request.auth.uid && isDeleting();
+    }
+
+    match /review/sandbox/{path=**} {
+      allow read, write: if isReviewer();
+    }
+
+    function isReviewer() {
+      return request.auth != null && exists(/databases/$(database)/documents/reviewers/$(request.auth.uid));
+    }
+
+    match /deletions/{uid} {
+      allow read: if isBuUser() && request.auth.uid == uid;
+      allow create: if isBuUser() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['startedAt'])
+        && request.resource.data.startedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    function isDeleting() {
+      return exists(/databases/$(database)/documents/deletions/$(request.auth.uid));
+    }
+
+    // The host's name, uid, note and state come off a pod that has ended or is canceled, or is canceled
+    // by this write. People who aren't the host use isLeave.
+    function isForgetPod(before, after) {
+      let uid = request.auth.uid;
+      let states = after.get('states', {});
+      return after.diff(before).affectedKeys().hasOnly(['hostUid', 'hostName', 'members', 'states', 'hostNote', 'canceled'])
+        && uid == before.hostUid
+        && after.hostUid == 'deleted'
+        && after.hostName == 'Deleted user'
+        && isRemovedKey(before.members, after.members, uid)
+        && states.diff(before.get('states', {})).affectedKeys().hasOnly([uid]) && !(uid in states)
+        && !('hostNote' in after)
+        && (request.time < before.endsAt ? after.canceled == true : after.canceled == before.canceled);
+    }
+
+    // The user leaves the group whatever state it's in, and whoever they are in it.
+    function isForgetGroup(before, after) {
+      let uid = request.auth.uid;
+      return after.diff(before).affectedKeys().hasOnly(['members', 'invited', 'access', 'hostUid', 'handover',
+                                                        'proposal', 'disbanded', 'disbandedAt'])
+        && isWithoutAccess(before, after, uid)
+        && isWithoutVote(before, after, uid)
+        && (uid in before.invited
+            ? isRemovedKey(before.invited, after.invited, uid) && after.members == before.members
+            : isRemovedKey(before.members, after.members, uid) && after.invited == before.invited)
+        && (before.handover != null && (uid == before.hostUid || uid == before.handover.uid)
+            ? after.handover == null
+            : after.handover == before.handover)
+        && isHostAfterForget(before, after, uid);
+    }
+
+    // The host stays the same unless it's the one leaving. Then another member takes over, or the group
+    // is disbanded if there's nobody else.
+    function isHostAfterForget(before, after, uid) {
+      let sameState = after.disbanded == before.disbanded
+        && after.get('disbandedAt', null) == before.get('disbandedAt', null);
+      return uid != before.hostUid ? after.hostUid == before.hostUid && sameState
+        : before.members.size() > 1 ? after.hostUid in after.members && sameState
+        : after.hostUid == 'deleted' && after.disbanded == true
+          && (before.disbanded ? sameState : after.disbandedAt == request.time);
+    }
+
+    // Ends the chat, if it hasn't been, and takes the user's name off it. The other's stays.
+    function isForgetChat(before, after) {
+      let uid = request.auth.uid;
+      return uid in before.access
+        && after.diff(before).affectedKeys().hasOnly(['ended', 'people'])
+        && after.ended == true
+        && after.people.diff(before.people).affectedKeys().hasOnly([uid])
+        && after.people[uid] == 'Deleted user';
     }
 
     function groupData(groupId) {
@@ -510,12 +610,35 @@ service cloud.firestore {
         && report.createdAt == request.time;
     }
 
+    // Any BU user who can see the pod, except its host. The copy of what people wrote on it must be what
+    // it says now, so nobody can report words that weren't there.
+    function isValidPodReport(reportId, report) {
+      let uid = request.auth.uid;
+      let fields = ['podId', 'reporterUid', 'targetUid', 'title', 'course', 'building', 'meetingPoint',
+                    'hostNote', 'reason', 'createdAt'];
+      let pod = get(/databases/$(database)/documents/pods/$(report.podId)).data;
+      return report.keys().hasOnly(fields) && report.keys().hasAll(fields)
+        && report.reporterUid == uid
+        && reportId == 'pod_' + report.podId + '_' + uid
+        && report.targetUid == pod.hostUid
+        && report.targetUid != uid
+        && report.title == pod.title
+        && report.course == pod.course
+        && report.building == pod.building
+        && report.meetingPoint == pod.meetingPoint
+        && report.hostNote == pod.get('hostNote', null)
+        && isReportReason(report.reason)
+        && report.createdAt == request.time;
+    }
+
     // The reporter is a member of the group, and the person reported wrote the message and isn't them.
     function isValidReport(reportId, report) {
       let uid = request.auth.uid;
       let fields = ['groupId', 'messageId', 'reporterUid', 'targetUid', 'reason', 'createdAt'];
       let message = get(/databases/$(database)/documents/groups/$(report.groupId)/messages/$(report.messageId)).data;
-      return report.keys().hasOnly(fields) && report.keys().hasAll(fields)
+      // The text is kept in case its author deletes their account. Version 1.0 leaves it out.
+      return report.keys().hasOnly(fields.concat(['text'])) && report.keys().hasAll(fields)
+        && report.get('text', message.text) == message.text
         && report.reporterUid == uid
         && reportId == report.messageId + '_' + uid
         && uid in groupData(report.groupId).members

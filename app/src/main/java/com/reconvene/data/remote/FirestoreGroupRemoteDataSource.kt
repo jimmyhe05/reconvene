@@ -1,10 +1,9 @@
 package com.reconvene.data.remote
 
 import android.util.Log
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
-import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Source
@@ -19,11 +18,11 @@ import com.reconvene.data.model.PodMember
 import com.reconvene.data.model.SessionProposal
 import com.reconvene.data.model.keepProblem
 import com.reconvene.data.model.toNewGroup
+import java.time.Clock
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
-import java.time.Clock
 
 // Groups in Firestore. Every change is a transaction that reads the server's copy, checks it with the
 // same rules as the app (Group.kt), and writes only the fields that change. firebase/firestore.rules
@@ -31,17 +30,17 @@ import java.time.Clock
 // queueing; the cached groups stay readable. Chat messages and blocks are the exception: they are
 // plain writes, which queue.
 class FirestoreGroupRemoteDataSource(
-    private val firestore: FirebaseFirestore,
+    private val root: FirestoreRoot,
     private val clock: Clock,
 ) : GroupRemoteDataSource {
 
-    private val groups get() = firestore.collection(GROUPS_COLLECTION)
-    private val pods get() = firestore.collection(PODS_COLLECTION)
+    private val groups get() = root.collection(GROUPS_COLLECTION)
+    private val pods get() = root.collection(PODS_COLLECTION)
 
     private fun messages(groupId: String) = groups.document(groupId).collection(MESSAGES_COLLECTION)
 
     private fun blocked(uid: String) =
-        firestore.collection(USERS_COLLECTION).document(uid).collection(BLOCKED_COLLECTION)
+        root.collection(USERS_COLLECTION).document(uid).collection(BLOCKED_COLLECTION)
 
     // Live while collected. Offline it answers from Firestore's own cache and catches up later. A
     // group the user left or declined drops out of the results, so the repository drops it too.
@@ -120,7 +119,7 @@ class FirestoreGroupRemoteDataSource(
     // The latest messages, oldest first, live while collected. Metadata changes are included so a
     // message turns from sending to sent as soon as the server has it. Fails if the user isn't a
     // member, since the rules refuse the read.
-    override fun observeMessages(groupId: String): Flow<List<GroupMessage>> = callbackFlow {
+    override fun observeMessages(groupId: String): Flow<MessageSnapshot> = callbackFlow {
         val registration = messages(groupId)
             .orderBy(MessageFields.SENT_AT)
             .limitToLast(MESSAGE_HISTORY)
@@ -137,7 +136,7 @@ class FirestoreGroupRemoteDataSource(
                         }
                         message
                     }
-                    trySend(found)
+                    trySend(MessageSnapshot(found, fromServer = snapshot != null && !snapshot.metadata.isFromCache))
                 }
             }
         awaitClose { registration.remove() }
@@ -225,7 +224,7 @@ class FirestoreGroupRemoteDataSource(
 
     // Reporting the same message twice does nothing the second time. Needs the network.
     override suspend fun report(report: MessageReport) = transaction {
-        val document = firestore.collection(REPORTS_COLLECTION).document(report.documentId)
+        val document = root.collection(REPORTS_COLLECTION).document(report.documentId)
         if (!get(document).exists()) set(document, report.toNewFirestoreReport())
     }
 
@@ -267,7 +266,7 @@ class FirestoreGroupRemoteDataSource(
     // Firestore may wrap an exception thrown inside the transaction, so find ours again.
     private suspend fun <T> transaction(block: Transaction.() -> T): T {
         try {
-            return firestore.runTransaction { transaction -> transaction.block() }.await()
+            return root.firestore.runTransaction { transaction -> transaction.block() }.await()
         } catch (e: Exception) {
             throw generateSequence<Throwable>(e) { error -> error.cause }.filterIsInstance<GroupActionException>().firstOrNull() ?: e
         }
