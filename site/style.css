@@ -1,0 +1,27 @@
+/* The app's look: white and ink, small uppercase labels. No outside fonts or scripts, so a visit
+   to these pages sends nothing to anyone but the host. */
+:root { color-scheme: light dark; --page: #fff; --ink: #111; --muted: #5b5e63; --line: #e4e4e4; --soft: #f4f4f4; }
+@media (prefers-color-scheme: dark) {
+  :root { --page: #111; --ink: #f2f2f2; --muted: #b0b3b8; --line: #333; --soft: #1d1d1d; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 32px 20px 64px; background: var(--page); color: var(--ink);
+  font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: break-word;
+}
+main { max-width: 42rem; margin: 0 auto; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 8px 0; }
+h2 { font-size: 1.25rem; line-height: 1.3; margin: 40px 0 8px; padding-top: 24px; border-top: 1px solid var(--line); }
+h3 { font-size: 1rem; margin: 24px 0 4px; }
+p, ul, ol { margin: 8px 0; }
+li { margin: 6px 0; }
+ul, ol { padding-left: 1.4rem; }
+a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.label { font: 0.8rem/1.4 ui-monospace, "Roboto Mono", Menlo, monospace; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.muted { color: var(--muted); }
+.box { background: var(--soft); padding: 4px 20px 12px; margin: 24px 0; border-radius: 8px; }
+.box h2 { border: 0; padding: 0; margin: 16px 0 8px; }
+.button { display: inline-block; min-height: 48px; padding: 12px 24px; margin: 8px 0; border-radius: 8px; background: var(--ink); color: var(--page); font-weight: 600; text-decoration: none; }
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }
+.shots img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }

@@ -31,3 +31,6 @@ google-services.json
 node_modules/
 firebase-debug.log
 firestore-debug.log
+
+# The demo app on the download page, built with ./gradlew assembleDemo
+/site/try/*.apk
