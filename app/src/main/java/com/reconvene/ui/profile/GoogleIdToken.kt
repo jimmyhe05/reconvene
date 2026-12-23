@@ -6,6 +6,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialUnknownException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.reconvene.data.auth.BU_EMAIL_DOMAIN
@@ -22,7 +23,8 @@ suspend fun requestBuGoogleIdToken(context: Context, webClientId: String): Strin
     val credential = try {
         CredentialManager.create(context).getCredential(context, request).credential
     } catch (e: GetCredentialCancellationException) {
-        throw e
+        Log.w(TAG, "Google account picker ended without an account: ${e.message}")
+        throw if (isRefusal(e)) GetCredentialUnknownException(e.message) else e
     } catch (e: Exception) {
         Log.w(TAG, "Google account picker failed: ${e::class.simpleName}: ${e.message}", e)
         throw e
@@ -34,5 +36,10 @@ suspend fun requestBuGoogleIdToken(context: Context, webClientId: String): Strin
     }
     throw IllegalStateException("Unexpected credential type ${credential.type}")
 }
+
+// Google reports a sign-in it refused, such as from a build whose key isn't registered in Firebase, as if
+// the user had closed the picker. Only the message tells them apart, so anything else counts as closing it.
+internal fun isRefusal(e: GetCredentialCancellationException): Boolean =
+    e.message?.contains("reauth failed", ignoreCase = true) == true
 
 private const val TAG = "GoogleSignIn"
