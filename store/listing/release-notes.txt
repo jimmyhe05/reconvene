@@ -1,0 +1,5 @@
+The first version on Google Play:
+• Find, host and join study pods on campus
+• Keep a pod as a group with chat and a shared plan
+• Report pods and messages
+• Delete your account from your profile
