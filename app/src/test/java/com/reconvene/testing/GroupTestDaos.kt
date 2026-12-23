@@ -9,7 +9,6 @@ import com.reconvene.data.local.NewestByAuthor
 import com.reconvene.data.local.PodDao
 import com.reconvene.data.local.PodEntity
 import com.reconvene.data.model.MessageStatus
-import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -39,9 +38,9 @@ class FakeMessageDao : MessageDao {
             .map { (key, messages) -> NewestByAuthor(key.first, key.second, messages.maxOf { message -> message.sentAt }) }
     }
 
-    override suspend fun deleteSentOutside(groupId: String, since: Instant, keep: List<String>) {
+    override suspend fun deleteSentExcept(groupId: String, keep: List<String>) {
         rows.update { all ->
-            all.filterValues { it.groupId != groupId || it.status != MessageStatus.SENT || it.sentAt < since || it.id in keep }
+            all.filterValues { it.groupId != groupId || it.status != MessageStatus.SENT || it.id in keep }
         }
     }
 

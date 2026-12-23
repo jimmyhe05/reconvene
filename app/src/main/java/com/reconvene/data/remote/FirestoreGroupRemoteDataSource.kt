@@ -19,7 +19,6 @@ import com.reconvene.data.model.SessionProposal
 import com.reconvene.data.model.keepProblem
 import com.reconvene.data.model.toNewGroup
 import java.time.Clock
-import java.time.Instant
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -137,12 +136,7 @@ class FirestoreGroupRemoteDataSource(
                         }
                         message
                     }
-                    val completeSince = when {
-                        snapshot == null || snapshot.metadata.isFromCache -> null
-                        snapshot.size() < MESSAGE_HISTORY -> Instant.EPOCH
-                        else -> found.firstOrNull()?.sentAt
-                    }
-                    trySend(MessageSnapshot(found, completeSince))
+                    trySend(MessageSnapshot(found, fromServer = snapshot != null && !snapshot.metadata.isFromCache))
                 }
             }
         awaitClose { registration.remove() }

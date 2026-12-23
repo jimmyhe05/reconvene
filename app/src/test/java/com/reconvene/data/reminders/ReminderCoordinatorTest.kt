@@ -93,6 +93,19 @@ class ReminderCoordinatorTest {
         assertEquals(listOf("soon"), shown)
     }
 
+    // The job and the receiver both run after an alarm, so the second has to know what the first showed.
+    @Test
+    fun aVeryLateAlarmStillShowsOnlyOnce() = runTest {
+        settings.setReminderLead(ReminderLead(10))
+        pods.cache(listOf(pod("soon", 60)))
+        now = minutes(65)
+
+        reminders.alarmWentOff(minutes(50))
+        reminders.alarmWentOff(minutes(50), lookUp = false)
+
+        assertEquals(listOf("soon"), shown)
+    }
+
     @Test
     fun aPodCanceledWhileTheAppWasClosedIsNotShown() = runTest {
         settings.setReminderLead(ReminderLead(10))

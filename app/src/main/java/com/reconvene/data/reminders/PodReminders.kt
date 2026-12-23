@@ -48,6 +48,11 @@ private fun allReminders(pods: List<Pod>, uid: String?, lead: ReminderLead): Lis
 fun remindersFor(pods: List<Pod>, uid: String?, lead: ReminderLead, now: Instant, shown: Set<String> = emptySet()): List<PodReminder> =
     allReminders(pods, uid, lead).filter { reminder -> reminder.remindAt > now && reminder.key !in shown }
 
+// The names of reminders that could still come up, so the log of shown ones needs only these. However
+// late one was shown, it counts until its pod is over.
+fun remindersInPlay(pods: List<Pod>, uid: String?, lead: ReminderLead, now: Instant): Set<String> =
+    allReminders(pods, uid, lead).filter { reminder -> reminder.endsAt > now }.mapTo(mutableSetOf()) { reminder -> reminder.key }
+
 // What to show when the alarm set for alarmTime goes off. That can be a little early, or late if the
 // phone was in deep sleep, so it takes every reminder from alarmTime on whose turn has come.
 fun dueReminders(

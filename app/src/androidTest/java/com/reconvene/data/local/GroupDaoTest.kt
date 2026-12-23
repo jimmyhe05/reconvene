@@ -158,7 +158,7 @@ class GroupDaoTest {
             GroupMessage(id, groupId, maya.uid, maya.name, "Hi", noon.plusSeconds(minute * 60), status).toEntity()
         messageDao.upsertAll(
             listOf(
-                message("before", 0),
+                message("deletedLongAgo", 0),
                 message("deleted", 1),
                 message("kept", 2),
                 message("failed", 3, MessageStatus.FAILED),
@@ -167,9 +167,9 @@ class GroupDaoTest {
             ),
         )
 
-        messageDao.deleteSentOutside("g", since = noon.plusSeconds(60), keep = listOf("kept"))
+        messageDao.deleteSentExcept("g", keep = listOf("kept"))
 
-        assertEquals(listOf("before", "kept", "failed", "sending"), messageDao.observeForGroup("g").first().map { it.id })
+        assertEquals(listOf("kept", "failed", "sending"), messageDao.observeForGroup("g").first().map { it.id })
         assertEquals(1, messageDao.observeForGroup("other").first().size)
     }
 }

@@ -51,13 +51,12 @@ class ReminderCoordinator(
         }
         val now = clock.instant()
         val shown = log.shown.first()
-        val due = dueReminders(podRepository.observePods().first(), uid.first(), settings.reminderLead.first(), alarmTime, now, shown)
+        val pods = podRepository.observePods().first()
+        val user = uid.first()
+        val lead = settings.reminderLead.first()
+        val due = dueReminders(pods, user, lead, alarmTime, now, shown)
         due.forEach(show)
-        // Only what could still come up again is kept, with some room for an alarm already on its way.
-        val upcoming = remindersFor(
-            podRepository.observePods().first(), uid.first(), settings.reminderLead.first(), now.minus(EARLIEST_BEFORE),
-        ).map { reminder -> reminder.key }
-        log.save((shown + due.map { reminder -> reminder.key }).intersect(upcoming.toSet()))
+        log.save((shown + due.map { reminder -> reminder.key }).intersect(remindersInPlay(pods, user, lead, now)))
         setAlarm()
     }
 

@@ -42,7 +42,7 @@ class FakeGroupRemoteDataSource(
         groups.map { all -> all.values.filter { group -> group.isMember(uid) || group.isInvited(uid) } }
 
     override fun observeMessages(groupId: String): Flow<MessageSnapshot> =
-        chat(groupId).map { messages -> MessageSnapshot(messages, completeSince = Instant.EPOCH) }
+        chat(groupId).map { messages -> MessageSnapshot(messages, fromServer = true) }
 
     private fun chat(groupId: String): Flow<List<GroupMessage>> =
         messages.map { all -> all.filter { message -> message.groupId == groupId }.sortedBy { message -> message.sentAt } }

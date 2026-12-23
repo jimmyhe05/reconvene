@@ -71,9 +71,9 @@ class OfflineFirstGroupRepository(
     override suspend fun syncMessages(groupId: String) {
         remote.observeMessages(groupId).collect { snapshot ->
             messageDao.upsertAll(snapshot.messages.map { message -> message.toEntity() })
-            snapshot.completeSince?.let { since ->
-                messageDao.deleteSentOutside(groupId, since, snapshot.messages.map { message -> message.id })
-            }
+            // Older messages than the server sends go too. The phone can't tell whether one of those was
+            // deleted with its author's account.
+            if (snapshot.fromServer) messageDao.deleteSentExcept(groupId, snapshot.messages.map { message -> message.id })
         }
     }
 
